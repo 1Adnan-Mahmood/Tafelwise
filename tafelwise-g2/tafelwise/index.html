@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TafelWise: corrosion rate from polarization curves</title>
+<meta name="description" content="TafelWise turns a potentiodynamic polarization curve into Tafel slopes, corrosion current, corrosion rate and service life, with uncertainty, iR correction, whole-curve fitting and Stern–Geary and weight-loss cross-checks (ASTM G102, G59, G1).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2362321b'/%3E%3Cpath d='M12 8V54H58' stroke='%23f3cfb3' stroke-width='3' fill='none'/%3E%3Cpath d='M54 12 C38 24 28 30 20 32 C28 34 38 40 54 50' stroke='%23fff' stroke-width='4.5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='32' r='5' fill='%23d9814d' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+  /* ---------- palette: copper brand, grey, green/amber/red status, indigo for 'your input' (50 light … 900 dark) ---------- */
+  :root { color-scheme:light;
+    --b50:#fdf6f0; --b100:#fae9dc; --b200:#f3cfb3; --b300:#e9ad82; --b400:#d9814d; --b500:#b8602c; --b600:#9a4c22; --b700:#7c3d1e; --b800:#62321b; --b900:#4a2716;  /* brand: copper */
+    --g50:#f8f9fa; --g100:#f1f3f5; --g200:#e2e5e9; --g300:#ccd1d8; --g400:#9aa2ad; --g500:#6b7380; --g600:#555c68; --g700:#414852; --g800:#2b3038; --g900:#1a1d22;
+    --ok100:#dcfce7; --ok500:#22c55e; --ok700:#15803d;
+    --wa100:#fef3c7; --wa500:#f59e0b; --wa700:#b45309;
+    --er100:#fee2e2; --er500:#ef4444; --er700:#b91c1c;
+    --in50:#eef2ff; --in100:#e0e7ff; --in300:#a5b4fc; --in500:#6366f1; --in700:#4338ca;  /* "your input needed": indigo, distinct from brand red, status colours and CorroMap teal */
+    --text:var(--g900); --muted:var(--g500); --line:var(--g200); --bg:var(--g100); }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--text); background:var(--bg); }
+  button, select, input { font:inherit; color:inherit; }
+  a { color:var(--b700); }
+  .wrap { max-width:1200px; margin:0 auto; padding:0 24px; }
+  /* tinted surfaces need one step darker muted text to keep 4.5:1 */
+  .tint { --muted:var(--g600); }
+
+  /* hero */
+  .hero { background:linear-gradient(135deg,var(--b800),var(--b900)); color:#fff; padding:26px 0 30px; }
+  .heroTop { display:flex; align-items:center; gap:20px; position:relative; }
+  .heroLogo { width:112px; height:112px; flex:none; filter:drop-shadow(0 6px 14px rgba(0,0,0,.3)); }
+  .hero h1 { margin:0; font:700 clamp(38px,6vw,62px)/1 Georgia,"Times New Roman",serif; letter-spacing:.3px; }
+  .hero h1 span { color:var(--b200); }
+  .heroTag { margin:8px 0 0; font-size:18px; font-weight:600; color:var(--b100); }
+  .heroDesc { margin:14px 0 0; max-width:760px; color:var(--b100); }
+  .heroLinks { margin-left:auto; align-self:flex-start; display:flex; gap:8px; }
+  .heroLinks a { color:#fff; border:1.5px solid var(--b300); border-radius:999px; padding:6px 14px; text-decoration:none; font-size:15px; }
+  .heroLinks a:hover { background:var(--b700); }
+
+  /* cards and headings */
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:16px 0; }
+  .hd { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin:0 0 12px; }
+  .hd h2 { margin:0; font-size:20px; }
+  .hd .tech { font-size:14px; color:var(--muted); }
+  .num { width:28px; height:28px; border-radius:50%; background:var(--b600); color:#fff; display:inline-grid; place-items:center; font-size:14px; font-weight:700; flex:none; align-self:center; }
+  .muted { color:var(--muted); } .small { font-size:14px; }
+  .eq { font-family:Georgia,serif; background:var(--g50); border:1px solid var(--line); border-radius:8px; padding:3px 9px; display:inline-block; margin:2px 0; white-space:nowrap; }
+
+  /* buttons: copper 500 fails 4.5:1 with white text, so one step up: 600 rest, 700 hover, 800 pressed */
+  .btn { background:var(--b600); color:#fff; border:1.5px solid var(--b600); border-radius:9px; padding:8px 16px; cursor:pointer; min-height:42px; font-weight:600; }
+  .btn:hover { background:var(--b700); border-color:var(--b700); } .btn:active { background:var(--b800); border-color:var(--b800); }
+  .btn.ghost { background:#fff; color:var(--b700); border-color:var(--b300); }
+  .btn.ghost:hover { background:var(--b50); border-color:var(--b600); } .btn.ghost:active { background:var(--b100); }
+  .btn.sm { min-height:34px; padding:4px 12px; font-size:14px; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  :focus-visible { outline:3px solid var(--b300); outline-offset:2px; }
+
+  /* load */
+  .slots { display:grid; grid-template-columns:1.3fr 1fr; gap:14px; }
+  @media (max-width:880px){ .slots { grid-template-columns:1fr; } }
+  .slot { border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--g50); }
+  .slot h3 { margin:0 0 8px; font-size:16px; display:flex; align-items:center; gap:8px; }
+  .key { width:22px; height:4px; border-radius:2px; display:inline-block; }
+  .key.c1 { background:var(--b500); } .key.c2 { background:var(--g700); }
+  .drop { border:2px dashed var(--in300); border-radius:10px; padding:16px; text-align:center; background:var(--in50); }
+  .drop > b { color:var(--in700); } .drop > b::before { content:"✎ "; }
+  .drop.filled { border-color:var(--g300); background:#fff; } .drop.filled > b { color:var(--g800); } .drop.filled > b::before { content:"✓ "; color:var(--ok700); }
+  .drop.over { border-color:var(--in500); background:var(--in100); }
+  .drop .btns { justify-content:center; margin-top:8px; }
+  .file input { position:absolute; opacity:0; width:1px; height:1px; }
+  .fname { margin-top:8px; font-size:14px; color:var(--muted); overflow-wrap:anywhere; }
+  .chip { display:inline-flex; align-items:center; gap:5px; font-size:13px; font-weight:600; padding:2px 10px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--g700); }
+  .chip.ok { background:var(--ok100); border-color:var(--ok500); color:var(--ok700); }
+  .chip.wa { background:var(--wa100); border-color:var(--wa500); color:var(--wa700); }
+  .chip.er { background:var(--er100); border-color:var(--er500); color:var(--er700); }
+  .readAs { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .empty { text-align:center; padding:26px 10px; color:var(--muted); }
+
+  /* status messages: 100 background, 500 bar, 700 text */
+  .msg { border-radius:10px; padding:9px 12px 9px 14px; margin-top:12px; font-size:14.5px; border-left:4px solid; }
+  .msg:empty { display:none; }
+  .msg.ok { background:var(--ok100); border-color:var(--ok500); color:var(--ok700); }
+  .msg.wa { background:var(--wa100); border-color:var(--wa500); color:var(--wa700); }
+  .msg.er { background:var(--er100); border-color:var(--er500); color:var(--er700); }
+  .msg b { font-weight:700; }
+
+  /* answer */
+  .answer { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.35fr); gap:14px; background:#fff; border:1px solid var(--line); border-top:5px solid var(--b600); border-radius:14px; padding:16px 18px; }
+  @media (max-width:980px){ .answer { grid-template-columns:1fr 1fr; } .answer .trust { grid-column:1/-1; } }
+  .answer .k { font-size:13px; color:var(--muted); } .answer .v { font-size:24px; font-weight:800; line-height:1.2; } .answer .v small { font-size:14px; font-weight:600; } .answer .s { font-size:13px; color:var(--muted); }
+  .trust { border-radius:10px; padding:9px 12px; font-size:14px; border-left:4px solid; } .trust b { display:block; font-size:15px; }
+  .trust.ok { background:var(--ok100); border-color:var(--ok500); color:var(--ok700); } .trust.wa { background:var(--wa100); border-color:var(--wa500); color:var(--wa700); } .trust.er { background:var(--er100); border-color:var(--er500); color:var(--er700); }
+  .trust button { background:none; border:0; padding:0; color:inherit; text-decoration:underline; cursor:pointer; font-size:14px; }
+
+  /* tabs: active tab uses the brand colour */
+  .tabs { position:sticky; top:0; z-index:20; background:rgba(241,243,245,.97); backdrop-filter:blur(4px); margin:16px 0 0; }
+  .tabs .in { display:flex; gap:4px; overflow-x:auto; }
+  .tabs .in { padding:8px 0; } .tabs .hint { flex:none; align-self:center; font-size:12.5px; font-weight:600; color:var(--g600); padding-right:4px; }
+  .tab { flex:none; border:1.5px solid var(--g200); background:#fff; padding:7px 14px 6px; cursor:pointer; text-align:left; color:var(--g800); border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  .tab b { display:block; font-size:15px; } .tab span { display:block; font-size:12.5px; color:var(--g600); }
+  .tab:hover { border-color:var(--g400); background:var(--g50); }
+  .tab[aria-selected=true] { border-color:var(--b600); background:var(--b50); color:var(--b800); box-shadow:inset 0 -3px 0 var(--b600); }
+  .tab[aria-selected=true] span { color:var(--b800); }
+  .tab .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:6px; vertical-align:middle; }
+  .dot.ok { background:var(--ok500); } .dot.wa { background:var(--wa500); } .dot.er { background:var(--er500); }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+
+  /* plot controls */
+  .bar2 { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin-bottom:12px; }
+  .bar2 .lbl { font-size:14px; font-weight:600; color:var(--g700); }
+  .seg { display:inline-flex; flex-wrap:wrap; gap:3px; background:var(--g100); border:1px solid var(--line); border-radius:10px; padding:3px; }
+  .seg button { border:0; background:transparent; border-radius:7px; padding:6px 12px; cursor:pointer; color:var(--g700); font-size:14px; font-weight:600; }
+  .seg button:hover { background:var(--g200); }
+  .seg button[aria-pressed=true] { background:var(--b600); color:#fff; }
+  .plotWrap { border:1px solid var(--line); border-radius:10px; background:#fff; }
+  canvas { display:block; width:100%; }
+  .legendNote { font-size:13px; color:var(--muted); margin-top:6px; }
+
+  /* key numbers */
+  .kvs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:14px; } @media (max-width:820px){ .kvs { grid-template-columns:1fr 1fr; } }
+  .kv { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#fff; }
+  .kv .k { font-size:13px; color:var(--muted); } .kv .v { font-size:19px; font-weight:700; } .kv .v small { font-size:13px; font-weight:600; color:var(--g700); } .kv .s { font-size:13px; color:var(--muted); }
+  .kv.main { background:var(--b50); border-color:var(--b200); --muted:var(--g600); }
+
+  /* details: checklist, settings, info */
+  details.box { border:1px solid var(--line); border-radius:12px; background:#fff; margin-top:12px; }
+  details.box > summary { list-style:none; cursor:pointer; padding:11px 14px; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-weight:600; }
+  details.box > summary::-webkit-details-marker { display:none; }
+  details.box > summary::before { content:"›"; display:inline-grid; place-items:center; width:22px; height:22px; border-radius:6px; background:var(--g100); color:var(--g700); transition:transform .15s; font-size:16px; }
+  details.box[open] > summary::before { transform:rotate(90deg); }
+  details.box > summary .sumv { font-weight:400; font-size:14px; color:var(--muted); }
+  details.box > summary .chip { margin-left:auto; }
+  details.box > .body { padding:4px 14px 14px; border-top:1px solid var(--line); }
+  .checks { list-style:none; padding:0; margin:10px 0 0; display:grid; gap:6px; }
+  .checks li { display:grid; grid-template-columns:26px minmax(0,1fr) auto; gap:8px; align-items:start; font-size:14.5px; padding:7px 10px; border-radius:8px; border-left:4px solid; }
+  .checks li.ok { background:var(--ok100); border-color:var(--ok500); color:var(--ok700); }
+  .checks li.warn { background:var(--wa100); border-color:var(--wa500); color:var(--wa700); }
+  .checks li.bad { background:var(--er100); border-color:var(--er500); color:var(--er700); }
+  .checks .ic { font-weight:800; } .checks .ref { font-size:12.5px; white-space:nowrap; opacity:.9; }
+
+  /* settings under the graph */
+  .settings { margin-top:16px; }
+  .settings > h3 { margin:0; font-size:17px; } .settings > p { margin:2px 0 4px; }
+  .fields { display:grid; gap:12px 14px; grid-template-columns:repeat(4,minmax(0,1fr)); margin-top:10px; }
+  .fields.f3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .fields.f2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  @media (max-width:900px){ .fields, .fields.f3 { grid-template-columns:1fr 1fr; } }
+  @media (max-width:540px){ .fields, .fields.f3, .fields.f2 { grid-template-columns:1fr; } }
+  .field { display:flex; flex-direction:column; }
+  .field .lab { display:flex; align-items:center; gap:6px; font-size:14px; font-weight:600; color:var(--g800); margin-bottom:4px; }
+  .field .lab .unit { color:var(--muted); font-weight:400; }
+  .ibtn { margin-left:auto; width:22px; height:22px; border-radius:50%; border:1.5px solid var(--g400); color:var(--g600); background:#fff; font:italic 700 12px/1 Georgia,serif; cursor:pointer; display:grid; place-items:center; flex:none; padding:0; }
+  .ibtn:hover { border-color:var(--b600); color:var(--b700); }
+  .ibtn[aria-expanded=true] { background:var(--g800); border-color:var(--g800); color:#fff; }
+  .ibtn.pulse { border-color:var(--er500); color:var(--er700); animation:pulse 1s ease-in-out 3; } @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(239,68,68,.25); } }
+  .field select, .field input { width:100%; padding:8px 10px; border:1.5px solid var(--g300); border-radius:8px; background:#fff; }
+  .field select:hover, .field input:hover { border-color:var(--g400); }
+  .field select:focus, .field input:focus { border-color:var(--b600); outline:none; box-shadow:0 0 0 3px var(--b100); }
+  .field input:placeholder-shown { border:1.5px dashed var(--in300); background:var(--in50); }   /* still waiting for your input */
+  .field input:disabled, .field select:disabled { background:var(--g100); color:var(--g600); }
+  .field.bad select, .field.bad input { border-color:var(--er500); background:#fff; }
+  .field.assumed select, .field.assumed input { border-color:var(--wa500); }
+  .field .note { display:none; margin-top:6px; font-size:13.5px; line-height:1.45; background:var(--g50); border:1px solid var(--line); border-radius:8px; padding:7px 10px; color:var(--g800); }
+  .field .note.show { display:block; }
+  .field .err { display:none; margin-top:5px; font-size:13px; color:var(--er700); font-weight:600; }
+  .field.bad .err { display:block; } .field .err .lnk { text-decoration:underline; cursor:pointer; font-weight:400; }
+  .field .hint { margin-top:4px; font-size:12.5px; color:var(--muted); } .field .hint:empty { display:none; }
+  .field .hint.wa { color:var(--wa700); font-weight:600; } .field .hint.in { color:var(--in700); font-weight:600; }
+  .winRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:6px; } @media (max-width:820px){ .winRow { grid-template-columns:1fr; } }
+  .win { border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; background:var(--g50); --muted:var(--g600); }
+  .win h4 { margin:0; font-size:14.5px; display:flex; align-items:center; gap:8px; }
+  .howto { margin-top:12px; background:var(--g50); border:1px solid var(--line); border-radius:10px; padding:10px 14px; font-size:14.5px; --muted:var(--g600); }
+  .howto h4 { margin:0 0 4px; font-size:15px; }
+  .howto ol { margin:4px 0; padding-left:20px; }
+
+  /* tables */
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  thead th { border-top:2px solid var(--g800); border-bottom:1px solid var(--g800); font-weight:700; }
+  tbody tr:last-child td { border-bottom:2px solid var(--g800); }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.hit td { background:var(--b50); font-weight:700; } .scroll { overflow-x:auto; }
+
+  .bars { display:grid; gap:10px; margin-top:14px; }
+  .bar { display:grid; grid-template-columns:170px minmax(0,1fr) 110px; gap:10px; align-items:center; font-size:14px; } @media (max-width:540px){ .bar { grid-template-columns:100px minmax(0,1fr) 84px; } }
+  .bar .track { height:16px; background:var(--g100); border-radius:6px; overflow:hidden; } .bar .fill { height:100%; border-radius:6px; }
+  .range { position:relative; height:52px; margin:22px 8px 4px; }
+  .range .axis { position:absolute; left:0; right:0; top:26px; height:2px; background:var(--g300); }
+  .range .span { position:absolute; top:18px; height:18px; background:var(--b100); border:1.5px solid var(--b600); border-radius:6px; }
+  .range .span.ci { background:var(--g200); border-color:var(--g700); top:21px; height:12px; }
+  .range .pt { position:absolute; top:12px; width:4px; height:30px; margin-left:-2px; background:var(--g900); border-radius:2px; }
+  .range .lab { position:absolute; top:-8px; transform:translateX(-50%); font-size:12.5px; white-space:nowrap; color:var(--muted); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; } @media (max-width:820px){ .two { grid-template-columns:1fr; } }
+
+  /* reference + limits */
+  .refs { margin:0; padding-left:22px; font-size:14.5px; } .refs li { margin-bottom:10px; }
+  .refs .use { display:block; font-size:13.5px; color:var(--g700); background:var(--g50); border-left:3px solid var(--b400); padding:3px 9px; margin-top:3px; border-radius:0 6px 6px 0; }
+  .minis { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:10px; } @media (max-width:820px){ .minis { grid-template-columns:1fr; } }
+  .mini { border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#fff; }
+  .mini h4 { margin:0; padding:8px 12px; font-size:14.5px; border-bottom:1px solid var(--line); background:var(--g50); }
+  .mini h4 .ok { color:var(--ok700); } .mini h4 .no { color:var(--er700); }
+  .mini p { margin:0; padding:8px 12px 10px; font-size:14px; color:var(--g700); }
+  .fmt { font:13px/1.45 ui-monospace,Consolas,monospace; background:var(--g50); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:6px 0 0; white-space:pre; overflow-x:auto; }
+
+  footer.foot { background:var(--b900); color:var(--b100); margin-top:28px; }
+  footer.foot .wrap { padding:16px 24px; display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; font-size:15px; }
+  footer.foot .who { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--b400); border-radius:999px; padding:4px 14px 4px 4px; background:var(--b800); color:#fff; text-decoration:none; }
+  footer.foot .av { width:32px; height:32px; border-radius:50%; background:#fff; color:var(--b800); display:grid; place-items:center; font-weight:800; font-size:13px; }
+  footer.foot .more { margin-left:auto; color:#fff; font-weight:600; }
+  /* section identity colours (Settings): one hue per group, used only as an accent */
+  details.sec { border-left:5px solid var(--sc); }
+  details.sec > summary .ico { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; background:var(--sc50); color:var(--sc); font-weight:800; font-size:14px; flex:none; }
+  details.sec > summary::before { display:none; }
+  details.sec > summary .chev { margin-left:8px; color:var(--g500); transition:transform .15s; } details.sec[open] > summary .chev { transform:rotate(90deg); }
+  details.sec[open] > summary { background:var(--sc50); border-radius:0 12px 0 0; }
+  #gData { --sc:#0369a1; --sc50:#f0f9ff; } #gMetal { --sc:#475569; --sc50:#f1f5f9; } #gIR { --sc:#7e22ce; --sc50:#faf5ff; } #gWin { --sc:#9a4c22; --sc50:#fdf6f0; }
+  /* your input needed */
+  .chip.in { background:var(--in50); border-color:var(--in500); color:var(--in700); }
+  .field.need select, .field.need input { border:1.5px dashed var(--in500); background:var(--in50); }
+  .field.need .err { display:block; color:var(--in700); }
+  .ibtn.pulseIn { border-color:var(--in500); color:var(--in700); animation:pulseIn 1s ease-in-out 3; } @keyframes pulseIn { 50% { box-shadow:0 0 0 6px rgba(99,102,241,.25); } }
+  .msg.in { background:var(--in50); border-color:var(--in500); color:var(--in700); }
+  .key2 { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-size:13px; color:var(--muted); margin:2px 0 6px; }
+  /* popover info */
+  .tipBtn { margin-left:4px; vertical-align:middle; display:inline-grid; }
+  .pop { position:absolute; z-index:60; max-width:320px; background:var(--g900); color:#fff; font-size:13.5px; line-height:1.45; padding:9px 12px; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+  .pop b { color:var(--b200); } .pop .src { display:block; margin-top:4px; color:var(--g300); font-size:12.5px; }
+  .build { margin-top:12px; background:var(--g50); border:1px solid var(--line); border-radius:10px; padding:10px 14px; font-size:14.5px; --muted:var(--g600); }
+  .build .chain { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .build .chain .t { border:1px solid var(--line); background:#fff; border-radius:8px; padding:3px 9px; }
+  .build .chain .t small { display:block; font-size:11.5px; color:var(--muted); }
+  .build .chain .t.ew { border-color:var(--b300); background:var(--b50); }
+  .keys { list-style:none; margin:4px 0 0; padding:0; display:grid; gap:10px; }
+  .keys li { display:grid; grid-template-columns:34px minmax(0,1fr); gap:12px; align-items:start; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:#fff; }
+  .keys .kic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-weight:800; background:var(--b50); color:var(--b700); }
+  .keys .kic.ok { background:var(--ok100); color:var(--ok700); } .keys .kic.wa { background:var(--wa100); color:var(--wa700); } .keys .kic.in { background:var(--in50); color:var(--in700); }
+  .keys b.kt { display:block; font-size:15.5px; margin-bottom:2px; } .keys p { margin:0; font-size:14.5px; color:var(--g700); }
+  /* step bar (sticky): shows where you are and jumps there */
+  .steps { position:sticky; top:0; z-index:30; background:rgba(255,255,255,.97); backdrop-filter:blur(4px); border-bottom:1px solid var(--line); box-shadow:0 1px 4px rgba(0,0,0,.04); }
+  .steps .wrap { display:flex; gap:4px; overflow-x:auto; padding-top:8px; padding-bottom:8px; align-items:center; }
+  .steps a { flex:none; display:inline-flex; align-items:center; gap:7px; white-space:nowrap; text-decoration:none; color:var(--g600); font-size:14px; font-weight:600; padding:5px 11px 5px 5px; border-radius:999px; border:1px solid transparent; }
+  .steps a:hover { background:var(--g50); border-color:var(--line); color:var(--g900); }
+  .steps .d { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; border:2px solid var(--g300); background:#fff; color:var(--g500); }
+  .steps a.ok .d { border-color:var(--ok500); background:var(--ok100); color:var(--ok700); }
+  .steps a.wa .d { border-color:var(--wa500); background:var(--wa100); color:var(--wa700); }
+  .steps a.er .d { border-color:var(--er500); background:var(--er100); color:var(--er700); }
+  .steps a.in .d { border-color:var(--in500); background:var(--in50); color:var(--in700); }
+  .steps a.ok, .steps a.wa, .steps a.er, .steps a.in { color:var(--g900); }
+  .steps .sep { flex:none; width:1px; height:22px; background:var(--line); margin:0 6px; }
+  .steps .opt { font-weight:400; color:var(--g600); font-size:12.5px; }
+  /* result explorer */
+  .explorer { margin-top:16px; background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .exHead { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:14px 18px 0; }
+  .exHead h2 { margin:0; font-size:18px; } .exHead .tech { font-size:14px; color:var(--muted); }
+  .tabs2 { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; padding:12px 18px 14px; border-bottom:1px solid var(--line); background:var(--g50); }
+  @media (max-width:900px){ .tabs2 { grid-template-columns:repeat(5,minmax(150px,1fr)); overflow-x:auto; } }
+  .tab2 { display:grid; grid-template-columns:34px minmax(0,1fr); gap:10px; align-items:center; text-align:left; border:1.5px solid var(--g200); background:#fff; border-radius:12px; padding:9px 10px; cursor:pointer; color:var(--g800); box-shadow:0 1px 2px rgba(0,0,0,.05); transition:border-color .15s, background .15s; }
+  .tab2:hover { border-color:var(--b300); background:var(--b50); }
+  .tab2 .ti { width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--g100); color:var(--g700); font:700 13px/1 Georgia,serif; }
+  .tab2 b { display:flex; align-items:center; gap:6px; font-size:14.5px; } .tab2 span.s { display:block; font-size:12.5px; color:var(--g600); }
+  .tab2[aria-selected=true] { border-color:var(--b600); background:var(--b50); box-shadow:0 0 0 3px var(--b100); }
+  .tab2[aria-selected=true] .ti { background:var(--b600); color:#fff; }
+  .tab2[aria-selected=true] b { color:var(--b800); }
+  .tab2 .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .explorer .panel { border:0; border-radius:0; }
+  /* limits table */
+  .limTbl td:first-child { font-weight:600; min-width:140px; } .limTbl td { font-size:13.5px; } .limTbl .auto { color:var(--ok700); } .limTbl .no { color:var(--er700); }
+  .wlIntro { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; margin-bottom:10px; } @media (max-width:820px){ .wlIntro { grid-template-columns:1fr; } }
+  .verdict { font-size:17px; line-height:1.5; padding:12px 16px; border-radius:12px; background:var(--b50); border:1px solid var(--b200); margin:4px 0 12px; color:var(--g900); }
+  .verdict b { color:var(--b800); }
+  .keyGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } @media (max-width:820px){ .keyGrid { grid-template-columns:1fr; } }
+  .keys h4 { margin:0 0 2px; font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--g600); }
+  [hidden] { display:none !important; }
+  .hero .wrap { position:relative; }
+  @media (max-width:600px){ .heroLogo { width:72px; height:72px; } .hero { padding-top:64px; } }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  @media print { .btns, .drop, footer, .heroLinks, .tabs, .ibtn { display:none !important; } [role=tabpanel][hidden] { display:block !important; } details { display:block; } }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="heroTop">
+      <svg class="heroLogo" viewBox="0 0 120 120" role="img" aria-label="TafelWise logo: a Tafel plot with E against log of current, two Tafel lines meeting at the corrosion current">
+        <rect x="2" y="2" width="116" height="116" rx="26" fill="#fdf6f0"/>
+        <rect x="2.75" y="2.75" width="114.5" height="114.5" rx="25.5" fill="none" stroke="#e9ad82" stroke-width="1.5"/>
+        <g stroke="#e2e5e9" stroke-width="1"><path d="M44 14V96M64 14V96M84 14V96M104 14V96"/></g>
+        <path d="M24 12V96H110" stroke="#2b3038" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+        <path d="M24 10 l-3.5 6 h7z M112 96 l-6 -3.5 v7z" fill="#2b3038"/>
+        <g stroke="#2b3038" stroke-width="1.6"><path d="M44 96v4M64 96v4M84 96v4M104 96v4M20 30h4M20 54h4M20 78h4"/></g>
+        <text x="11" y="18" font-family="Georgia,serif" font-style="italic" font-size="11" fill="#1a1d22">E</text>
+        <text x="80" y="111" font-family="Georgia,serif" font-style="italic" font-size="9.5" fill="#1a1d22">log|i|</text>
+        <path d="M24 54 H40" stroke="#6b7380" stroke-width="1.4" stroke-dasharray="3 3"/>
+        <text x="26" y="50" font-family="system-ui,sans-serif" font-size="7" fill="#555c68">E<tspan font-size="5" dy="1.5">corr</tspan></text>
+        <path d="M102 18 L46 54" stroke="#b8602c" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="7 3.5"/>
+        <path d="M100 92 L46 54" stroke="#62321b" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="2.5 3.5"/>
+        <path d="M98 22 C78 36 58 50 38 54 C58 58 78 74 98 88" stroke="#1a1d22" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M46 54 V96" stroke="#b8602c" stroke-width="1.4" stroke-dasharray="2.5 3"/>
+        <circle cx="46" cy="54" r="5.5" fill="#fff" stroke="#b8602c" stroke-width="3"/>
+        <text x="48" y="92" font-family="system-ui,sans-serif" font-size="7" fill="#7c3d1e" font-weight="700">i<tspan font-size="5" dy="1.5">corr</tspan></text>
+        <text x="82" y="20" font-family="Georgia,serif" font-style="italic" font-size="8" fill="#9a4c22">β<tspan font-size="5.5" dy="1.5">a</tspan></text>
+        <text x="84" y="94" font-family="Georgia,serif" font-style="italic" font-size="8" fill="#62321b">β<tspan font-size="5.5" dy="1.5">c</tspan></text>
+      </svg>
+      <div><h1>Tafel<span>Wise</span></h1><p class="heroTag">Corrosion rate from a polarization curve, done the standard way</p></div>
+    </div>
+    <p class="heroDesc">Polarization scan in; corrosion current, rate and confidence out. Fitted by the published rules (≥ 50 mV from E<sub>corr</sub>, ≥ 1 decade) and cross-checked two other ways.</p>
+  </div>
+</header>
+<nav class="steps" aria-label="Steps"><div class="wrap" id="stepNav">
+  <a href="#sData" data-go="sData"><span class="d">1</span>Load</a>
+  <a href="#explorer" data-go="t-fit"><span class="d">2</span>Tafel fit</a>
+  <a href="#explorer" data-go="t-rate"><span class="d">3</span>Rate</a>
+  <a href="#explorer" data-go="t-sg"><span class="d">4</span>Cross-check</a>
+  <a href="#explorer" data-go="t-unc"><span class="d">5</span>Certainty</a>
+  <a href="#sSet" data-go="sSet"><span class="d">6</span>Settings</a>
+  <a href="#sKey" data-go="sKey"><span class="d">7</span>Key points</a>
+  <span class="sep"></span>
+  <a href="#sWL" data-go="sWL"><span class="d">W</span>Weight loss <span class="opt">separate test</span></a>
+  <a href="#sLim" data-go="sLim"><span class="d">!</span>Limits</a>
+  <a href="#refs" data-go="refs"><span class="d">§</span>Sources</a>
+</div></nav>
+
+<main class="wrap">
+  <section class="card" id="sData">
+    <div class="hd"><span class="num">1</span><h2>Load your scan</h2><span class="tech">potentiodynamic E–I data · CSV, TXT, Gamry .DTA, EC-Lab .mpt, Autolab, CHI</span></div>
+    <div class="slots">
+      <div class="slot">
+        <h3><span class="key c1"></span>Curve 1 <span class="muted small" style="font-weight:400">the one analysed in full</span></h3>
+        <div class="drop" id="drop1"><b>Drop a file here</b>
+          <div class="btns"><label class="file btn" for="file1">Choose file<input type="file" id="file1" accept=".csv,.txt,.dat,.dta,.mpt,.DTA"></label><button class="btn ghost" id="demoBtn" type="button">Use the published example</button></div>
+          <div class="fname" id="name1"></div></div>
+        <div class="readAs" id="readAs1"></div>
+      </div>
+      <div class="slot">
+        <h3><span class="key c2"></span>Curve 2 <span class="muted small" style="font-weight:400">optional, to compare or overlay</span></h3>
+        <div class="drop" id="drop2"><b>Drop a second scan</b> <span class="muted small">e.g. with inhibitor</span>
+          <div class="btns"><label class="file btn ghost sm" for="file2">Choose file<input type="file" id="file2" accept=".csv,.txt,.dat,.dta,.mpt,.DTA"></label><button class="btn ghost sm" id="demo2Btn" type="button">Example: with inhibitor</button><button class="btn ghost sm" id="clear2" type="button" hidden>Remove</button></div>
+          <div class="fname" id="name2"></div></div>
+      </div>
+    </div>
+    <div class="msg wa" id="exampleNote" hidden></div>
+    <div class="msg er" id="dataErr" role="alert"></div>
+    <div class="msg wa" id="dataNote"></div>
+    <details class="box">
+      <summary>What the file should look like <span class="sumv">two columns are enough</span></summary>
+      <div class="body small">
+        <p style="margin:8px 0 4px">One potential column and one current column, one row per point. Headers are optional; Gamry, EC-Lab, Autolab and CHI exports are read as they come off the instrument.</p>
+        <pre class="fmt">E_V,I_A
+-0.7410,-1.6125e-03
+-0.7400,-1.5899e-03
+…
+-0.2410,1.6911e-02</pre>
+        <p class="muted" style="margin:6px 0 0">After loading, every setting it guessed appears under the graph, where you can change it.</p>
+      </div>
+    </details>
+  </section>
+
+  <div id="results" hidden>
+    <div class="msg er" id="blockMsg" role="alert" hidden></div>
+    <div id="resultsMain">
+    <div class="answer" id="answer" aria-live="polite"></div>
+
+    <div class="explorer" id="explorer">
+    <div class="exHead"><h2>Result explorer</h2><span class="tech">five pages of the same measurement · pick one</span></div>
+    <div class="tabs2" role="tablist" aria-label="Result explorer" id="tabBar">
+      <button class="tab2" role="tab" id="t-fit" aria-controls="p-fit" aria-selected="true"><span class="ti">β</span><span><b>Tafel fit<i class="dot" id="d-fit"></i></b><span class="s">lines, slopes, i<sub>corr</sub></span></span></button>
+      <button class="tab2" role="tab" id="t-rate" aria-controls="p-rate" aria-selected="false"><span class="ti">mm</span><span><b>Corrosion rate</b><span class="s">mm/y · ASTM G102</span></span></button>
+      <button class="tab2" role="tab" id="t-sg" aria-controls="p-sg" aria-selected="false"><span class="ti">Rₚ</span><span><b>Stern–Geary<i class="dot" id="d-sg"></i></b><span class="s">near-E<sub>corr</sub> · ASTM G59</span></span></button>
+      <button class="tab2" role="tab" id="t-unc" aria-controls="p-unc" aria-selected="false"><span class="ti">±</span><span><b>Certainty</b><span class="s">95 % CI, window choice</span></span></button>
+      <button class="tab2" role="tab" id="t-life" aria-controls="p-life" aria-selected="false"><span class="ti">t</span><span><b>Design &amp; compare</b><span class="s">life, inhibitor, export</span></span></button>
+    </div>
+    <section class="panel" role="tabpanel" id="p-fit" aria-labelledby="t-fit">
+      <div class="bar2">
+        <span class="lbl">Get i<sub>corr</sub> from</span>
+        <div class="seg" id="methodSeg" role="group" aria-label="Method">
+          <button type="button" data-m="both" aria-pressed="true">Both lines</button><button type="button" data-m="anodic" aria-pressed="false">Anodic line only</button><button type="button" data-m="cathodic" aria-pressed="false">Cathodic line only</button><button type="button" data-m="full" aria-pressed="false">Whole-curve fit</button>
+        </div>
+        <span class="field"><span class="lab"><button class="ibtn" type="button" aria-expanded="false" aria-controls="methodNote" title="Which method?" style="margin-left:0">i</button></span></span>
+        <span id="viewBar" hidden style="display:contents"><span class="lbl">Show</span><div class="seg" id="viewSeg" role="group" aria-label="Curves shown"><button type="button" data-v="1" aria-pressed="true">Curve 1</button><button type="button" data-v="2" aria-pressed="false">Curve 2</button><button type="button" data-v="both" aria-pressed="false">Both</button></div></span>
+      </div>
+      <div class="field"><div class="note" id="methodNote"><b>Both lines</b>: where the anodic and cathodic Tafel lines cross; the textbook method. <b>One line</b>: that line taken to the measured E<sub>corr</sub>, for when the other branch flattens (O₂ diffusion) or passivates [1][4]. <b>Whole-curve fit</b>: the Butler–Volmer equation, with an O₂ limit if needed, fitted to the whole scan; use it when there's no clean straight part [9].</div></div>
+      <div class="plotWrap"><canvas id="tafelCv" data-h="440" role="img" aria-label="Tafel plot: potential against log current density with the fitted lines"></canvas></div>
+      <div class="legendNote" id="legendNote"></div>
+      <div class="msg er" id="fitErr" role="alert"></div>
+      <div class="kvs" id="fitKvs"></div>
+      <details class="box" id="checkBox">
+        <summary>Quality checklist <span class="sumv">what was tested before trusting this fit</span><span class="chip" id="checkChip"></span></summary>
+        <div class="body"><ul class="checks" id="checks" aria-label="Quality checks"></ul>
+          <p class="small muted" style="margin:10px 0 0">Rules and their sources: start ≥ 50 mV from E<sub>corr</sub> [5]; ≥ 1 decade straight [4][5]; slopes 30–300 mV/dec and lines meeting near E<sub>corr</sub> [4]; reverse-reaction share &lt; 10 % [6]; R² ≥ 0.99 is a working guide.</p></div>
+      </details>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-rate" aria-labelledby="t-rate" hidden>
+      <p style="margin:0 0 6px"><span class="eq">CR (mm/y) = 3.27 × 10⁻³ · i<sub>corr</sub> (µA/cm²) · EW / ρ</span> &nbsp; <span class="eq">MR (g/m²·d) = 8.954 × 10⁻³ · i<sub>corr</sub> · EW</span> <span class="muted small">[1]</span></p>
+      <div class="kvs" id="rateKvs"></div>
+      <div class="build" id="rateBuild"></div>
+      <h3 style="font-size:16px;margin:18px 0 6px">Where it sits on the Fontana scale <button type="button" class="ibtn tipBtn" data-tip="Classes from Fontana, Corrosion Engineering [7]. They rank uniform corrosion only; for pitting, use pitting potential or depth instead." aria-label="About this scale">i</button></h3>
+      <div class="scroll"><table id="fontTbl"><thead><tr><th>Relative corrosion resistance</th><th class="n">mpy</th><th class="n">mm/y</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-sg" aria-labelledby="t-sg" hidden>
+      <p style="margin:0 0 6px">Within a few mV of E<sub>corr</sub>, E rises in a straight line with i. Its slope is the polarization resistance R<sub>p</sub>, and <span class="eq">i<sub>corr</sub> = B / R<sub>p</sub></span>, <span class="eq">B = β<sub>a</sub>β<sub>c</sub> / [2.303 (β<sub>a</sub> + β<sub>c</sub>)]</span> <span class="muted small">[2][6]</span>. One-line methods use B = β / 2.303 [1].</p>
+      <div class="two">
+        <div class="plotWrap"><canvas id="rpCv" data-h="280" role="img" aria-label="E against i near Ecorr with the polarization resistance line"></canvas></div>
+        <div><div class="fields f2" id="grpRp" style="margin:0 0 10px"></div><div class="kvs" id="sgKvs" style="grid-template-columns:1fr 1fr;margin-top:0"></div><div class="msg" id="sgNote"></div></div>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-unc" aria-labelledby="t-unc" hidden>
+      <p style="margin:0">Two separate sources: the scatter of points about the line (95 % interval from the regression) and where you choose to fit (every window that passes the rules, refitted).</p>
+      <div id="uncBox"></div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-life" aria-labelledby="t-life" hidden>
+      <div class="two">
+        <div><h3 style="margin:0 0 4px;font-size:16px">How long will it last?</h3><div class="fields f2" id="grpLife" style="grid-template-columns:1fr"></div><div id="lifeOut" style="margin-top:10px"></div></div>
+        <div><h3 style="margin:0 0 4px;font-size:16px">Curve 1 vs Curve 2</h3><div id="cmpOut"></div></div>
+      </div>
+      <div class="btns" style="margin-top:16px"><button class="btn" id="dlCsv" type="button">Download results (CSV)</button><button class="btn ghost" id="dlTxt" type="button">Download summary (text)</button><button class="btn ghost" id="printBtn" type="button">Print / save as PDF</button></div>
+    </section>
+    </div>
+    </div>
+
+    <section class="card settings" id="sSet">
+      <div class="hd"><span class="num">2</span><h2>Settings behind this result</h2><span class="tech">open any group to change it</span></div>
+      <div class="key2" aria-label="Colour key"><span class="chip ok">✓ done</span><span class="chip wa">! check</span><span class="chip er">✗ wrong value</span><span class="chip in">✎ your input needed</span></div>
+      <details class="box sec" id="gData"><summary><span class="ico">⇪</span>Data file &amp; sample <span class="sumv" id="sumFile"></span><span class="chip" id="chipFile"></span><span class="chev">›</span></summary><div class="body"><div class="fields" id="grpCols"></div><div class="fields f3" id="grpCell"></div><div class="fields f2" id="grpLabels"></div></div></details>
+      <details class="box sec" id="gMetal"><summary><span class="ico">Fe</span>Metal <span class="sumv" id="sumMetal"></span><span class="chip" id="chipMetal"></span><span class="chev">›</span></summary><div class="body">
+        <div class="fields f3" id="grpMetal"></div>
+        <details class="box"><summary>How to work out the equivalent weight of an alloy <span class="sumv">ASTM G102 §7 [1]</span></summary><div class="body howto">
+          <p style="margin:8px 0 4px">EW is the mass of metal lost per mole of electrons. For a pure metal it is atomic mass ÷ ion charge (Fe → Fe²⁺: 55.85 ÷ 2 = 27.92). For an alloy, each element dissolves in proportion to its share:</p>
+          <p style="margin:4px 0"><span class="eq">EW = 1 / Σ (n<sub>i</sub> · f<sub>i</sub> / W<sub>i</sub>)</span></p>
+          <ol>
+            <li><b>f<sub>i</sub></b>: mass fraction of each element from the mill certificate (wt % ÷ 100). Elements above about 1 wt % are enough.</li>
+            <li><b>n<sub>i</sub></b>: charge of the ion it forms in your solution (Fe²⁺, Cr³⁺, Ni²⁺, Mo³⁺ in most aqueous tests).</li>
+            <li><b>W<sub>i</sub></b>: atomic mass (g/mol).</li>
+          </ol>
+          <div class="scroll"><table style="margin-top:6px"><thead><tr><th>304 SS (example)</th><th class="n">f</th><th class="n">n</th><th class="n">W</th><th class="n">n·f / W</th></tr></thead>
+            <tbody><tr><td>Fe</td><td class="n">0.71</td><td class="n">2</td><td class="n">55.85</td><td class="n">0.02543</td></tr><tr><td>Cr</td><td class="n">0.19</td><td class="n">3</td><td class="n">52.00</td><td class="n">0.01096</td></tr><tr><td>Ni</td><td class="n">0.10</td><td class="n">2</td><td class="n">58.69</td><td class="n">0.00341</td></tr><tr><td colspan="4"><b>Sum → EW = 1 / 0.03980</b></td><td class="n"><b>25.13</b></td></tr></tbody></table></div>
+          <p class="muted small" style="margin:6px 0 0">ASTM G102 Table 1 lists 25.12 for 304. The ion charges are an assumption: if the metal dissolves at a different charge, EW changes, and so does the rate. Choose “Other” above and type your value.</p>
+        </div></details></div></details>
+      <details class="box sec" id="gIR"><summary><span class="ico">Ω</span>Solution resistance <span class="sumv" id="sumIR"></span><span class="chip" id="chipIR"></span><span class="chev">›</span></summary><div class="body"><div class="fields f3" id="grpIR"></div></div></details>
+      <details class="box sec" id="gWin"><summary><span class="ico">↗</span>Fit windows <span class="sumv" id="sumWin"></span><span class="chip" id="chipWin"></span><span class="chev">›</span></summary><div class="body">
+        <div id="tafelCtl">
+          <div class="fields f3" id="grpRule"></div>
+          <div class="btns" style="margin-top:10px"><button class="btn sm" id="autoBtn" type="button">Auto-fit the windows</button><span class="small muted">picks the straightest stretch on each side that starts beyond the limit and covers ≥ 1 decade</span></div>
+          <div class="winRow">
+            <div class="win"><h4><span class="key c1"></span>Anodic line</h4><div class="fields f2" id="grpA"></div></div>
+            <div class="win"><h4><span class="key" style="background:var(--b800)"></span>Cathodic line</h4><div class="fields f2" id="grpC"></div></div>
+          </div>
+        </div>
+        <div id="fullCtl" hidden><div class="fields f2" id="grpBV"></div></div>
+      </div></details>
+    </section>
+  </div>
+
+  <section class="card" id="sWL" hidden>
+    <div class="hd"><span class="num" style="background:var(--g700)">W</span><h2>Independent check: weight-loss coupon</h2><span class="tech">gravimetric method · ASTM G1 · optional</span></div>
+    <div class="wlIntro">
+      <p style="margin:0">A separate technique, not part of the polarization scan. A coupon of the same metal sits in the same solution for days or weeks, is cleaned of corrosion products, and is weighed again. No electrochemistry and no Tafel assumptions, so it is the usual reference to check an electrochemical rate against.</p>
+      <p style="margin:0"><span class="eq">CR (mm/y) = 8.76 × 10⁴ · W / (A · T · ρ)</span><br><span class="muted small">W mass lost (g) · A area (cm²) · T time (h) · ρ density (g/cm³) [3]</span></p>
+    </div>
+    <div class="fields" id="grpWL"></div>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="card" id="sKey" hidden>
+    <div class="hd"><span class="num">3</span><h2>What this result tells you</h2><span class="tech">the key points, worked out from your numbers</span></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="keys keyGrid" id="keyList"></div>
+  </section>
+
+  <section class="card" id="emptyState"><div class="empty"><b>No scan loaded yet.</b><br>Load a file above, or try the published example (mild steel in 1 M HCl) to see how it works.</div></section>
+
+  <details class="card box" id="sLim" style="padding:0">
+    <summary>Limits of the method <span class="sumv">what Tafel extrapolation assumes, how each assumption fails, and what TafelWise checks</span></summary>
+    <div class="body">
+      <p style="margin:10px 0 6px">Tafel extrapolation rests on mixed-potential theory: one anodic and one cathodic reaction, both under charge-transfer control, on a surface that does not change during the scan [4][6]. Each row is one assumption.</p>
+      <div class="scroll"><table class="limTbl"><thead><tr><th>Assumption</th><th>How it breaks</th><th>What you see on the plot</th><th>What TafelWise does</th><th>What you can do</th></tr></thead><tbody>
+        <tr><td>Far enough from E<sub>corr</sub></td><td>Reverse reaction still contributes</td><td>Lines curve towards E<sub>corr</sub></td><td class="auto">✓ windows start ≥ 50 mV out; reverse-reaction share estimated</td><td>Start at 75–100 mV if the share is high [5][6]</td></tr>
+        <tr><td>Activation control on both branches</td><td>O₂ reduction reaches its diffusion limit</td><td>Cathodic branch flattens before one decade</td><td class="auto">✓ one-decade check; anodic-only (B = β<sub>a</sub>/2.303) and whole-curve fit with i<sub>L</sub></td><td>Deaerate, or use anodic-only / whole-curve [1][9]</td></tr>
+        <tr><td>One reaction per branch</td><td>H⁺ and O₂ reduction both active; alloy phases dissolve differently</td><td>Slope changes part-way along a branch</td><td class="auto">✓ R² check; spread across windows (Certainty page)</td><td>Fit one straight segment and say which</td></tr>
+        <tr><td>Surface unchanged during the scan</td><td>Passive film, salt film, roughening</td><td>Anodic current peaks then drops; slopes outside 30–300 mV/dec</td><td class="auto">✓ slope-range check</td><td>Fit the active region only, or cathodic-only; scan slower</td></tr>
+        <tr><td>Negligible ohmic drop</td><td>Low-conductivity electrolyte, distant reference</td><td>Both branches bend at high current</td><td class="auto">✓ E − I·R<sub>u</sub> with R<sub>u</sub> from EIS; largest shift reported</td><td>Measure R<sub>u</sub> by EIS; use a Luggin capillary [10]</td></tr>
+        <tr><td>Quasi-steady state</td><td>Scan too fast: capacitive charging current</td><td>E<sub>corr</sub> offset from OCP; forward and reverse scans differ</td><td class="auto">✓ warns above 1 mV/s</td><td>Scan at 0.167 mV/s (0.6 V/h) [2][8]</td></tr>
+        <tr><td>Stable E<sub>corr</sub> before the scan</td><td>OCP still drifting</td><td>Lines cross away from the measured E<sub>corr</sub></td><td class="auto">✓ crossing within 20 mV check</td><td>Hold at OCP until drift is small, then scan</td></tr>
+        <tr><td>Uniform corrosion</td><td>Pitting, crevice or galvanic attack</td><td>Often nothing: the scan averages over the area</td><td class="no">✗ cannot be detected from i–E data</td><td>Inspect the surface; use pitting-specific tests</td></tr>
+      </tbody></table></div>
+      <details class="box"><summary>Example plots <span class="sumv">compare your curve with these</span></summary><div class="body">
+      <div class="minis">
+        <div class="mini"><h4><span class="ok">✓</span> Good: both branches straight over a decade</h4><canvas id="ex0" data-h="210" role="img" aria-label="Example of a good Tafel plot"></canvas></div>
+        <div class="mini"><h4><span class="no">✗</span> Cathodic side limited by diffusion</h4><canvas id="ex1" data-h="210" role="img" aria-label="Example: cathodic current flattens at a limiting current"></canvas></div>
+        <div class="mini"><h4><span class="no">✗</span> iR drop (solution resistance)</h4><canvas id="ex2" data-h="210" role="img" aria-label="Example: both branches bend at high current because of iR drop"></canvas></div>
+        <div class="mini"><h4><span class="no">✗</span> Passivation on the anodic side</h4><canvas id="ex3" data-h="210" role="img" aria-label="Example: anodic current drops when a passive film forms"></canvas></div>
+      </div></div></details>
+    </div>
+  </details>
+
+  <details class="card box" id="refs" style="padding:0">
+    <summary>References <span class="sumv">12 sources, each with what it is used for</span></summary>
+    <div class="body"><ol class="refs" style="margin-top:12px">
+      <li>ASTM G102-23, <i>Standard Practice for Calculation of Corrosion Rates and Related Information from Electrochemical Measurements</i>. <a href="https://store.astm.org/g0102-89r15e01.html" target="_blank" rel="noopener">ASTM</a>
+        <span class="use">Used for: the corrosion-rate formula (K₁ = 3.27 × 10⁻³) and mass-loss rate; equivalent weights (Table 1) and the alloy EW formula; B = β / 2.303 when one reaction is diffusion controlled (§5.3.2), used in one-line mode.</span></li>
+      <li>ASTM G59-23, <i>Standard Test Method for Conducting Potentiodynamic Polarization Resistance Measurements</i>. <a href="https://store.astm.org/g0059-23.html" target="_blank" rel="noopener">ASTM</a>
+        <span class="use">Used for: R<sub>p</sub> as the slope at i = 0, i<sub>corr</sub> = B / R<sub>p</sub> and the B formula (Near-E<sub>corr</sub> check); the 0.6 V/h scan rate behind the scan-speed warning.</span></li>
+      <li>ASTM G1-03, <i>Standard Practice for Preparing, Cleaning, and Evaluating Corrosion Test Specimens</i>. <a href="https://store.astm.org/g0001-03r17e01.html" target="_blank" rel="noopener">ASTM</a>
+        <span class="use">Used for: the weight-loss formula (8.76 × 10⁴) and coupon cleaning; metal densities.</span></li>
+      <li>E. McCafferty, “Validation of corrosion rates measured by the Tafel extrapolation method,” <i>Corrosion Science</i> 47 (2005) 3202–3215. <a href="https://doi.org/10.1016/j.corsci.2005.05.046" target="_blank" rel="noopener">doi:10.1016/j.corsci.2005.05.046</a>
+        <span class="use">Used for: the one-decade rule, the slope-range and lines-meet-at-E<sub>corr</sub> checks, and the one-line option.</span></li>
+      <li>W. S. Tait, <i>An Introduction to Electrochemical Corrosion Testing for Practicing Engineers and Scientists</i>, PairODocs (1994), as summarised in D. Stephens et al., <i>J. Electrochem. Soc.</i> 164 (2017) E3576. <a href="https://eprints.soton.ac.uk/491774/1/Stephens_2017_J._Electrochem._Soc._164_E3576.pdf" target="_blank" rel="noopener">PDF</a>
+        <span class="use">Used for: start fitting 50 mV from E<sub>corr</sub> and end after one decade of current (the default window rule).</span></li>
+      <li>M. Stern and A. L. Geary, “Electrochemical polarization I,” <i>J. Electrochem. Soc.</i> 104 (1957) 56–63. <a href="https://doi.org/10.1149/1.2428496" target="_blank" rel="noopener">doi:10.1149/1.2428496</a>
+        <span class="use">Used for: the linear E–i relation near E<sub>corr</sub> and the reverse-reaction check.</span></li>
+      <li>M. G. Fontana, <i>Corrosion Engineering</i>, 3rd ed., McGraw-Hill (1986).
+        <span class="use">Used for: the relative corrosion resistance classes (Outstanding to Unacceptable).</span></li>
+      <li>ASTM G5-14, <i>Standard Reference Test Method for Making Potentiodynamic Anodic Polarization Measurements</i>. <a href="https://store.astm.org/g0005-14r21.html" target="_blank" rel="noopener">ASTM</a>
+        <span class="use">Used for: the reference scan rate of 0.6 V/h (0.167 mV/s).</span></li>
+      <li>H. J. Flitt and D. P. Schweinsberg, “Evaluation of corrosion rate from polarisation curves not exhibiting a Tafel region,” <i>Corrosion Science</i> 47 (2005) 3034–3052. <a href="https://scholar.google.com/scholar?q=Evaluation+of+corrosion+rate+from+polarisation+curves+not+exhibiting+a+Tafel+region" target="_blank" rel="noopener">find it</a>
+        <span class="use">Used for: the whole-curve fit (Butler–Volmer with a cathodic limiting current).</span></li>
+      <li>Metrohm Autolab, Application Note AN-EC-036, “Ohmic iR drop, Part 3: Measurement with EIS”. <a href="https://www.metrohm.com/en/applications/application-notes/autolab-applikationen-anautolab/an-ec-036.html" target="_blank" rel="noopener">Metrohm</a>
+        <span class="use">Used for: measuring R<sub>u</sub> by EIS at the high-frequency real-axis intercept, for the iR correction.</span></li>
+      <li>Gamry Instruments, “The .DTA file type” technical note. <a href="https://gamry.com/application-notes/software-scripting/dta-file-type" target="_blank" rel="noopener">Gamry</a>
+        <span class="use">Used for: reading Gamry files (CURVE TABLE; Vf = potential in V, Im = current in A).</span></li>
+      <li>Mild steel in 1 M HCl with and without an organic inhibitor, polarization parameters, Table 3 of <i>RSC Advances</i> article PMC9062505. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9062505/table/tab3" target="_blank" rel="noopener">PMC table</a>
+        <span class="use">Used for: the published example. E<sub>corr</sub>, i<sub>corr</sub>, β<sub>a</sub> and β<sub>c</sub> for the blank (−491 mV, 163.1 µA/cm², 83.0, 163.5 mV/dec) and 0.20 mM inhibitor (−515 mV, 5.6 µA/cm², 86.7, 167.6 mV/dec; 96.57 % efficiency). The curves are rebuilt from these numbers, not raw data.</span></li>
+    </ol>
+    <p class="small muted">Reference electrodes vs SHE at 25 °C: SCE 0.241 V, Ag/AgCl (sat. KCl) 0.197 V, Ag/AgCl (3 M KCl) 0.210 V.</p></div>
+  </details>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Crafted by</span>
+    <a class="who" href="https://adnan-mahmood-eta.vercel.app/" target="_blank" rel="noopener"><span class="av">AM</span><b>Adnan Mahmood</b></a>
+    <span>TafelWise · MME-429(L) Welding &amp; Corrosion Lab · Group 2</span>
+    <a href="#refs" style="color:#fff">References</a>
+    <a class="more" href="https://adnan-mahmood-eta.vercel.app/" target="_blank" rel="noopener">See more of my work →</a>
+  </div>
+</footer>
+
+<script src="tafel-core.js"></script>
+<script src="app.js"></script>
+<script src="widget.js" data-api="https://pourbaix-predictor.vercel.app" data-site="tafelwise" data-title="TafelWise (Group 2)" data-target="header .wrap" defer></script>
+</body>
+</html>
