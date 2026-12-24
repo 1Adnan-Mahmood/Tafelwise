@@ -35,6 +35,7 @@
     { id: "sce", name: "SCE (saturated calomel)", vsShe: 0.241 },
     { id: "agcl_sat", name: "Ag/AgCl (saturated KCl)", vsShe: 0.197 },
     { id: "agcl_3m", name: "Ag/AgCl (3 M KCl)", vsShe: 0.210 },
+    { id: "cse", name: "CSE (Cu/CuSO₄, saturated)", vsShe: 0.316 },
     { id: "she", name: "SHE", vsShe: 0 },
     { id: "asis", name: "As reported (not stated)", vsShe: NaN },
   ];
@@ -339,6 +340,42 @@
     if (!(W >= 0)) throw new Error("Final mass is larger than initial mass.");
     const mmy = (8.76e4 * W) / (area * hours * rho); return { W, mmy, mpy: mmy / 0.0254 };
   }
+  // Replicate coupons (gravimetric). Each coupon: { id, m0, m1, area, hours }. blankLoss = mass lost by an
+  // uncorroded control coupon put through the same cleaning (ASTM G1 7.1.2), subtracted from every coupon.
+  const T975 = [NaN, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086];
+  const t975 = (df) => (df >= 1 && df <= 20 ? T975[df] : tq(df));
+  function weightLossReplicates(coupons, rho, blankLoss) {
+    const bl = isFinite(blankLoss) && blankLoss > 0 ? blankLoss : 0;
+    const rows = coupons.map((c) => {
+      const W = c.m0 - c.m1 - bl;
+      if (!(c.area > 0) || !(c.hours > 0) || !(rho > 0)) return { ...c, ok: false, why: "area, time and density must be above zero" };
+      if (!(c.m0 - c.m1 >= 0)) return { ...c, ok: false, why: "mass after is larger than mass before" };
+      if (!(W >= 0)) return { ...c, ok: false, why: "cleaning correction is larger than the mass loss" };
+      const mmy = (8.76e4 * W) / (c.area * c.hours * rho);
+      return { ...c, ok: true, W, mmy, mpy: mmy / 0.0254, mdd: (2.40e6 * W) / (c.area * c.hours) };
+    });
+    const good = rows.filter((r) => r.ok), n = good.length;
+    if (!n) return { rows, n: 0 };
+    const v = good.map((r) => r.mmy), mean = v.reduce((a, b) => a + b, 0) / n;
+    const sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : NaN;
+    const half = n > 1 ? t975(n - 1) * sd / Math.sqrt(n) : NaN;
+    // a coupon is flagged when it sits more than 25 % (working guide) from the mean of the others
+    good.forEach((r) => { if (n >= 3) { const others = (mean * n - r.mmy) / (n - 1); r.dev = Math.abs(r.mmy - others) / others * 100; r.flag = r.dev > 25; } });
+    return { rows, n, mean, sd, cv: n > 1 ? sd / mean * 100 : NaN, ci: { lo: mean - half, hi: mean + half }, min: Math.min(...v), max: Math.max(...v), mpy: mean / 0.0254, blank: bl };
+  }
+  // ASTM G1 7.1.2.1: clean a corroded coupon in repeated cycles and weigh after each. Once the products are
+  // gone, each further cycle removes only base metal at a steady rate (line BC). Extrapolating that line back
+  // to zero cycles gives the coupon mass with products removed but no base metal lost.
+  function cleaningCycles(m0, masses, fromCycle) {
+    const pts = masses.map((m, k) => ({ c: k + 1, m })).filter((p) => isFinite(p.m));
+    if (pts.length < 3) return { ok: false, why: "enter at least three cleaning cycles" };
+    const k0 = Math.max(1, Math.min(fromCycle || pts.length - 1, pts.length - 1));
+    const line = pts.filter((p) => p.c >= k0);
+    if (line.length < 2) return { ok: false, why: "the base-metal line needs at least two cycles" };
+    const f = linfit(line.map((p) => p.c), line.map((p) => p.m));
+    const mZero = f.icpt;   // intercept at zero cycles
+    return { ok: true, pts, line, slope: f.slope, mZero, lossCorr: m0 - mZero, perCycle: -f.slope, from: k0 };
+  }
   function fontana(mpy) { return FONTANA.find((f) => mpy < f.max).label; }
   function serviceLife(allowanceMm, mmy) { return mmy > 0 ? allowanceMm / mmy : Infinity; }
   function inhibitorEfficiency(iBlank, iInh) { return ((iBlank - iInh) / iBlank) * 100; }
@@ -375,7 +412,7 @@
   }
 
   const ms = (v) => Math.round(v * 1000) + " mV", mv = (v) => Math.round(v * 1000) + " mV/dec";
-  const api = { PUBLISHED, publishedCurve, MATERIALS, REFS, FONTANA, RULES, parseData, parseCSV, guessColumns, icorrCI, fitFull, bvModel, tq, prepare, findEcorr, linfit, fitBranch, intersect, tafel, checkFit, backReactionError,
+  const api = { cleaningCycles, weightLossReplicates, PUBLISHED, publishedCurve, MATERIALS, REFS, FONTANA, RULES, parseData, parseCSV, guessColumns, icorrCI, fitFull, bvModel, tq, prepare, findEcorr, linfit, fitBranch, intersect, tafel, checkFit, backReactionError,
     candidates, autoFit, spread, sternGeary, rateG102, rateG1, fontana, serviceLife, inhibitorEfficiency, pctDiff, syntheticCurve, E_SCALE, I_SCALE };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.TafelCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

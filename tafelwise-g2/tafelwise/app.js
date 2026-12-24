@@ -40,10 +40,12 @@
     { id: "bvRange", g: "grpBV", label: "Use points within", type: "select", opts: [["0.15", "±150 mV of Ecorr"], ["0.2", "±200 mV"], ["0.25", "±250 mV"], ["0.3", "±300 mV"], ["0.4", "±400 mV"]], def: "0.25", info: "How much of the scan the whole-curve fit uses. ±250 mV suits most scans; shrink it if the far ends show passivation or iR bending." },
     { id: "bvIL", g: "grpBV", label: "Cathodic current levels off?", type: "select", opts: [["1", "Yes: include an O₂ limit"], ["0", "No: pure activation"]], info: "Say yes if the cathodic branch flattens out, which is typical for oxygen reduction in aerated water [9]." },
     { id: "rpWin", g: "grpRp", label: "Fit R<sub>p</sub> within", type: "select", opts: [["0.005", "±5 mV of Ecorr"], ["0.01", "±10 mV"], ["0.02", "±20 mV"]], def: "0.01", info: "R<sub>p</sub> is the slope of E against i right at E<sub>corr</sub>. ±10 mV is the usual choice; widen it only if the data are noisy [2]." },
-    { id: "m0", g: "grpWL", label: "Mass before", unit: "g", type: "number", step: "any", ph: "10.2500", info: "Coupon mass before exposure, weighed to 0.1 mg.", check: (v) => wlCheck(v, "m0") },
-    { id: "m1", g: "grpWL", label: "Mass after cleaning", unit: "g", type: "number", step: "any", ph: "10.2380", info: "After removing the corrosion products by the ASTM G1 cleaning method, not just after drying [3].", check: (v) => wlCheck(v, "m1") },
-    { id: "wlA", g: "grpWL", label: "Coupon surface area", unit: "cm²", type: "number", step: "any", ph: "12.5", info: "All faces and edges that were in the solution.", check: (v) => wlCheck(v, "wlA") },
-    { id: "wlT", g: "grpWL", label: "Time in solution", unit: "h", type: "number", step: "any", ph: "168", info: "Exposure time in hours (one week = 168 h).", check: (v) => wlCheck(v, "wlT") },
+    { id: "cycCoupon", g: "grpCyc", label: "Coupon", type: "select", opts: [], info: "The coupon you cleaned in repeated cycles. Its mass before exposure comes from the table above." },
+    { id: "cycMasses", g: "grpCyc", label: "Mass after each cycle", unit: "g, comma-separated", type: "text", ph: "10.1700, 10.1492, 10.1488, 10.1484", info: "Weigh after every short cleaning cycle and list the masses in order. At least three; five or six make the steady line clear." },
+    { id: "cycFrom", g: "grpCyc", label: "Steady line starts at cycle", type: "number", step: "1", def: "2", info: "The first cycle after which the mass falls in equal small steps (products gone, only base metal coming off). Look at the plot: pick where the points start lying on a straight line." },
+    { id: "wlMat", g: "grpWLm", label: "Coupon metal", type: "select", opts: MATS, info: "Fills in the density. Choose “Other” to type your own." },
+    { id: "wlRho", g: "grpWLm", label: "Density", unit: "g/cm³", type: "number", step: "any", info: "Turns mass loss into thickness loss. Steel about 7.87, copper 8.96, aluminium 2.70 g/cm³ [3].", check: (v) => (v === "" ? "Enter the density." : !(num(v) > 0) ? "Has to be more than 0." : num(v) > 25 ? "No metal is that dense. Check the unit (g/cm³)." : "") },
+    { id: "wlBlank", g: "grpWLm", label: "Lost by the cleaning control", unit: "g", type: "number", step: "any", ph: "e.g. 0.0004", info: "Take an uncorroded coupon of the same metal and put it through the same cleaning. Whatever it loses is base metal removed by cleaning, not corrosion, and is subtracted from every coupon [3]. Leave empty if you didn't run one.", check: (v) => (v !== "" && !(num(v) >= 0) ? "Can't be negative." : "") },
     { id: "allow", g: "grpLife", label: "Metal you can afford to lose", unit: "mm", type: "number", step: "any", def: "3", info: "The corrosion allowance: extra wall thickness that may corrode away before the part is too thin. Take it from the design; 3 mm is only a starting value.", check: (v) => (v !== "" && !(num(v) >= 0) ? "Can't be negative." : "") },
   ];
   function winCheck(v, other, isLo) {
@@ -54,15 +56,6 @@
     if (isLo && isFinite(o) && x >= o) return "The start has to be smaller than the end.";
     if (!isLo && isFinite(o) && x <= o) return "The end has to be larger than the start.";
     if (isLo && x < num($("etaMin").value) * 1000 - 0.5) return `This is inside the ${Math.round(num($("etaMin").value) * 1000)} mV zone; the line will be bent.`;
-    return "";
-  }
-  function wlCheck(v, id) {
-    const ids = ["m0", "m1", "wlA", "wlT"], vals = ids.map((k) => $(k).value), any = vals.some((x) => x !== "");
-    if (!any) return "";
-    if (v === "") return "Fill this in too, or clear all four boxes.";
-    const x = num(v);
-    if (id === "m1" && num($("m0").value) < x) return "The mass after can't be more than before.";
-    if (!(x > 0)) return "Has to be more than 0.";
     return "";
   }
   function fieldHTML(f, k) {
@@ -144,7 +137,7 @@
     if (bad) { const d = bad.closest("details.box"); if (d) d.open = true; }
     renderSettings();
   }
-  function showMain() { $("resultsMain").hidden = false; $("blockMsg").hidden = true; $("emptyState").hidden = true; $("sWL").hidden = false; }
+  function showMain() { $("resultsMain").hidden = false; $("blockMsg").hidden = true; $("emptyState").hidden = true; }
   function recompute(auto) {
     if (!C[0].parsed) return;
     const okIn = validateGroup(["eCol", "iCol", "area", "scanRate", "ew", "rho", "ru", "area2"]);
@@ -267,11 +260,12 @@
     if (ok) {
       const sp = S.spread, okc = ciOk(r.ci), vals = [r.icorr].concat(okc ? [r.ci.lo, r.ci.hi] : []).concat(sp ? [sp.min, sp.max] : []);
       const lg = Math.log10, a = lg(Math.min(...vals)) - 0.05, b = lg(Math.max(...vals)) + 0.05, pos = (v) => ((lg(v) - a) / (b - a)) * 100;
-      $("uncBox").innerHTML = `<div class="kvs">${kv("Fit scatter: 95 % interval", okc ? `${sig(uA(r.ci.lo), 3)} – ${sig(uA(r.ci.hi), 3)}` : "–", okc ? "µA/cm², from the regression" : "not estimable: no scatter in the data", "", "From the standard errors of slope and intercept, carried through to the crossing point. Scan points are correlated, so treat it as a lower bound.")}${sp ? kv("Window choice: 10–90 %", `${sig(uA(sp.p10), 3)} – ${sig(uA(sp.p90), 3)}`, `µA/cm², ${sp.n} acceptable windows`, "main", "Every window that passes the rules is refitted; this is the middle 80 % of the i<sub>corr</sub> values. It shows how much the answer depends on where you fit.") : kv("Window choice", "–", full ? "not used in the whole-curve fit" : "no other window passes the rules")}${kv("Your result", sig(uA(r.icorr), 3) + " µA/cm²")}${(() => { const lo = Math.min(...[sp && sp.p10, okc && r.ci.lo].filter(isFinite)), hi = Math.max(...[sp && sp.p90, okc && r.ci.hi].filter((v) => isFinite(v) && v)); return kv("Report it as", isFinite(lo) && isFinite(hi) ? `${sig(uA(r.icorr), 2)} (${sig(uA(lo), 2)}–${sig(uA(hi), 2)})` : sig(uA(r.icorr), 3), "µA/cm², the wider of the two ranges", "", "A defensible way to quote it: the value, with the wider of the two ranges in brackets."); })()}</div>
+      const spr = sp ? (sp.p90 - sp.p10) / sp.median * 100 : NaN, sprCls = !isFinite(spr) ? "" : spr < 20 ? "ok" : spr <= 50 ? "wa" : "er", sprWord = !isFinite(spr) ? "" : spr < 20 ? "Low" : spr <= 50 ? "Moderate" : "High";
+      $("uncBox").innerHTML = (sp ? `<div class="msg ${sprCls}" style="margin-top:12px"><b>${sprWord} sensitivity to the fit window.</b> The middle 80 % of acceptable windows spans ${fmt(spr, 0)} % of the median i<sub>corr</sub> (${sig(uA(sp.p10), 3)}–${sig(uA(sp.p90), 3)} µA/cm²); corrosion rate ${S.cr ? `${sig(T.rateG102(sp.p10, num($("ew").value), num($("rho").value)).mmy, 3)}–${sig(T.rateG102(sp.p90, num($("ew").value), num($("rho").value)).mmy, 3)} mm/y` : "–"}. ${tipBtn("Bands used here: under 20 % low, 20–50 % moderate, over 50 % high. They are a working guide, not a standard.")}</div>` : "") + `<div class="kvs">${kv("Fit scatter: 95 % interval", okc ? ciTxt(r.ci, 3).replace(" to ", " – ") : "–", okc ? "µA/cm², from the regression" : "not estimable: no scatter in the data", "", "From the standard errors of slope and intercept, carried through to the crossing point. Scan points are correlated, so treat it as a lower bound.")}${sp ? kv("Window choice: 10–90 %", `${sig(uA(sp.p10), 3)} – ${sig(uA(sp.p90), 3)}`, `µA/cm², ${sp.n} acceptable windows`, "main", "Every window that passes the rules is refitted; this is the middle 80 % of the i<sub>corr</sub> values. It shows how much the answer depends on where you fit.") : kv("Window choice", "–", full ? "not used in the whole-curve fit" : "no other window passes the rules")}${kv("Your result", sig(uA(r.icorr), 3) + " µA/cm²")}${(() => { const lo = Math.min(...[sp && sp.p10, okc && r.ci.lo].filter(isFinite)), hi = Math.max(...[sp && sp.p90, okc && r.ci.hi].filter((v) => isFinite(v) && v)); return kv("Report it as", isFinite(lo) && isFinite(hi) ? `${sig(uA(r.icorr), 2)} (${sig(uA(lo), 2)}–${sig(uA(hi), 2)})` : sig(uA(r.icorr), 3), "µA/cm², the wider of the two ranges", "", "A defensible way to quote it: the value, with the wider of the two ranges in brackets."); })()}</div>
         <div class="range" aria-hidden="true"><div class="axis"></div>${sp ? `<div class="span" style="left:${pos(sp.p10)}%;width:${Math.max(1, pos(sp.p90) - pos(sp.p10))}%"></div>` : ""}${okc ? `<div class="span ci" style="left:${pos(r.ci.lo)}%;width:${Math.max(1, pos(r.ci.hi) - pos(r.ci.lo))}%"></div>` : ""}<div class="pt" style="left:${pos(r.icorr)}%"></div><div class="lab" style="left:${pos(r.icorr)}%">your result</div></div>
         <p class="small" style="margin:6px 0 0">Grey bar: fit scatter. Copper bar: choice of window. The ± values treat scan points as independent, so read them as the smallest honest uncertainty.</p>`;
     } else $("uncBox").innerHTML = `<p class="small">No result yet.</p>`;
-    renderWL(); renderDecisions(); renderAnswer(); renderKeys(); updateNav();
+    renderWL(); renderDecisions(); renderAnswer(); renderKeys(); renderPreview(); updateNav();
   }
   function renderKeys() {
     const r = C[0].res, sec = $("sKey");
@@ -282,7 +276,15 @@
     const solid = nOk === r.checks.length && (!isFinite(d) || d <= 25);
     // one-sentence verdict
     $("verdict").innerHTML = cr ? `In this solution, ${metal} corrodes at <b>${sig(cr.mmy, 2)} mm per year</b> (i<sub>corr</sub> ${sig(uA(r.icorr), 3)} µA/cm²), which Fontana rates <b>${T.fontana(cr.mpy).toLowerCase()}</b>. ${solid ? "The measurement passes every check and an independent method agrees." : "Some checks need attention before you rely on it."}` : `i<sub>corr</sub> is ${sig(uA(r.icorr), 3)} µA/cm². Complete the metal data to turn it into a rate.`;
-    if (cr) card("Rate and service life", "mm", "", `${sig(T.serviceLife(al, cr.mmy), 2)} years for a ${al} mm allowance`,
+    const r2t = C[1].res, ie = r2t && r2t.ok ? T.inhibitorEfficiency(r.icorr, r2t.icorr) : NaN;
+    $("keyTiles").innerHTML = [
+      cr ? `<div class="tile"><div class="k">Corrosion rate</div><div class="v">${sig(cr.mmy, 3)} <small>mm/y</small></div><div class="s">${sig(cr.mmy * 1000 / 365, 2)} µm/day · ${T.fontana(cr.mpy)}</div></div>` : `<div class="tile in"><div class="k">Corrosion rate</div><div class="v">–</div><div class="s">complete the metal data</div></div>`,
+      cr ? `<div class="tile g"><div class="k">Service life</div><div class="v">${sig(T.serviceLife(al, cr.mmy), 2)} <small>years</small></div><div class="s">for a ${al} mm allowance</div></div>` : "",
+      `<div class="tile ${solid ? "ok" : "wa"}"><div class="k">Confidence</div><div class="v">${nOk}/${r.checks.length}</div><div class="s">checks passed${isFinite(d) ? ` · Stern–Geary ${fmt(d, 0)} % away` : ""}</div></div>`,
+      isFinite(ie) ? `<div class="tile ${ie > 0 ? "ok" : "wa"}"><div class="k">Inhibitor efficiency</div><div class="v">${fmt(ie, 1)} <small>%</small></div><div class="s">Curve 2 vs Curve 1</div></div>`
+        : S.crWL ? `<div class="tile g"><div class="k">Weight loss</div><div class="v">${sig(S.crWL.mmy, 3)} <small>mm/y</small></div><div class="s">mean of ${S.crWL.n} coupon${S.crWL.n > 1 ? "s" : ""}</div></div>`
+        : `<div class="tile in"><div class="k">Independent check</div><div class="v" style="font-size:18px">not yet</div><div class="s">add coupons in the weight-loss workspace</div></div>`].join("");
+    if (false) card("Rate and service life", "mm", "", `${sig(T.serviceLife(al, cr.mmy), 2)} years for a ${al} mm allowance`,
       `${sig(cr.mmy, 3)} mm/y is ${sig(cr.mmy * 1000 / 365, 2)} µm of metal per day, or ${sig(cr.mr, 3)} g/m² per day. The life assumes the attack stays uniform and the rate stays constant.`);
     card("Reliability", solid ? "✓" : "!", solid ? "ok" : "wa", solid ? "Three tests agree" : "Partly confirmed",
       `${nOk} of ${r.checks.length} fitting rules passed${isFinite(d) ? `. Stern–Geary, from the slope at E<sub>corr</sub>, lands ${fmt(d, 0)} % away` : ""}${sp ? `. Refitting every acceptable window gives ${sig(uA(sp.p10), 2)}–${sig(uA(sp.p90), 2)} µA/cm²` : ""}.`);
@@ -296,11 +298,11 @@
       card("Curve 2 vs Curve 1", "2", ie > 0 ? "ok" : "wa", ie > 0 ? `${fmt(ie, 1)} % less corrosion` : "Curve 2 corrodes faster",
         `${esc($("label2").value || "Curve 2")}: i<sub>corr</sub> ${sig(uA(r.icorr), 3)} → ${sig(uA(r2.icorr), 3)} µA/cm²; E<sub>corr</sub> ${dE >= 0 ? "+" : "−"}${fmt(Math.abs(dE), 0)} mV; β<sub>a</sub> ${fmt(r.fa.beta * 1000, 0)} → ${fmt(r2.fa.beta * 1000, 0)}, β<sub>c</sub> ${fmt(r.fc.beta * 1000, 0)} → ${fmt(r2.fc.beta * 1000, 0)} mV/dec.`); }
     if (S.crWL && cr) { const dw = T.pctDiff(cr.mmy, S.crWL.mmy);
-      card("Independent check", "W", dw <= 30 ? "ok" : "wa", `Coupon: ${sig(S.crWL.mmy, 3)} mm/y (${fmt(dw, 0)} % from Tafel)`, dw <= 30 ? "Gravimetric and electrochemical rates agree, so the scan represents the long-term behaviour." : "The rates differ more than usual. A film building up over time, local attack, or a different surface state can explain it."); }
+      card("Independent check", "Δm", dw <= 30 ? "ok" : "wa", `Weight loss: ${sig(S.crWL.mmy, 3)} mm/y, ${S.crWL.n} coupon${S.crWL.n > 1 ? "s" : ""} (${fmt(dw, 0)} % from Tafel)`, dw <= 30 ? "Gravimetric and electrochemical rates agree, so the scan represents the long-term behaviour." : "The rates differ more than usual. A film building up over time, local attack, or a different surface state can explain it."); }
     const gaps = [];
     if (!S.areaTouched) gaps.push("the real sample area (1 cm² assumed; every number scales with it)");
     if ($("irMode").value === "none") gaps.push("R<sub>u</sub> from EIS for iR correction");
-    if (!S.crWL) gaps.push("a weight-loss coupon, the independent gravimetric check");
+    if (!S.crWL) gaps.push("replicate weight-loss coupons, the independent gravimetric check"); else if (S.crWL.n < 2) gaps.push("a second weight-loss coupon, so the scatter can be estimated");
     if (C[0].demo) gaps.push("your own Exp 11 scan in place of the published example");
     if (gaps.length) card("To strengthen it", "✎", "in", "Still open", gaps.join("; ") + ".");
     $("keyList").innerHTML = cards.join("");
@@ -334,37 +336,157 @@
     $("f_area").classList.toggle("need", areaAssumed || $("area").value === "");
     $("h_area").textContent = areaAssumed ? "✎ Assumed 1 cm²: files don't store the area. Type yours." : "";
     $("h_area").className = "hint" + (areaAssumed ? " in" : "");
-    $("sumFile").textContent = `${C[0].parsed.format} · ${opt("eCol")} (${$("eUnit").value}) vs ${opt("iCol")} (${$("iUnit").value.replace("u", "µ")}) · ${$("area").value || "?"} cm²`;
+    const dl = (rows) => rows.map(([k, v, c]) => `<dt>${k}</dt><dd class="${c || ""}" title="${esc(String(v).replace(/<[^>]+>/g, ""))}">${v}</dd>`).join("");
+    $("sumFile").innerHTML = dl([["File", `${esc(C[0].parsed.format)}${C[1].parsed ? " · 2 curves" : ""}`], ["Columns", `${esc(opt("eCol"))} (${$("eUnit").value}) · ${esc(opt("iCol"))} (${$("iUnit").value.replace("u", "µ")})`], ["Area", `${$("area").value || "?"} cm²${areaAssumed ? " · assumed" : ""}`, areaAssumed ? "in" : ""], ["Reference", esc(opt("refEl").split(" (")[0])]]);
     const d = state(["eCol", "iCol", "area", "scanRate", "area2"], areaAssumed); chip("chipFile", ...(d || ["ok", "✓ read"]));
-    $("sumMetal").textContent = `${opt("mat").split(" (")[0]} · EW ${$("ew").value || "?"} · ρ ${$("rho").value || "?"} g/cm³`;
+    $("sumMetal").innerHTML = dl([["Metal", esc(opt("mat").split(" (")[0])], ["Equiv. weight", `${$("ew").value || "?"} g/mol e⁻`, $("ew").value ? "" : "in"], ["Density", `${$("rho").value || "?"} g/cm³`, $("rho").value ? "" : "in"]]);
     const m = state(["ew", "rho"]); chip("chipMetal", ...(m || ["ok", "✓ set"]));
     const ir = $("irMode").value;
     $("h_irMode").textContent = ir === "comp" ? "Fine: the data are used as recorded." : ir === "none" ? "Usually small in strong electrolytes. If the lines bend at high current, measure Ru." : "";
-    $("sumIR").textContent = ir === "eis" ? `iR-corrected, R<sub>u</sub> = ${$("ru").value || "?"} Ω`.replace(/<\/?sub>/g, "") : ir === "comp" ? "compensated by the potentiostat" : "not corrected";
+    $("sumIR").innerHTML = dl([["Correction", ir === "eis" ? "E − I·R<sub>u</sub>" : ir === "comp" ? "by the potentiostat" : "none", ir === "none" ? "wa" : ""], ["R<sub>u</sub>", ir === "eis" ? `${$("ru").value || "?"} Ω (EIS)` : "not measured", ir === "eis" && !$("ru").value ? "in" : ""], ["Largest shift", C[0].prep && irOpt() ? fmt(C[0].prep.irMax * 1000, 1) + " mV" : "–"]]);
     const i = state(["ru"]); chip("chipIR", ...(i || (ir === "none" ? ["wa", "! not measured"] : ["ok", "✓ handled"])));
     const w = getWin();
-    $("sumWin").textContent = S.method === "full" ? `whole-curve fit, ±${Math.round(num($("bvRange").value) * 1000)} mV` : `anodic ${Math.round(w.aLo * 1000)}–${Math.round(w.aHi * 1000)} mV · cathodic ${Math.round(w.cLo * 1000)}–${Math.round(w.cHi * 1000)} mV`;
+    $("sumWin").innerHTML = S.method === "full" ? dl([["Method", "whole-curve fit"], ["Range", `±${Math.round(num($("bvRange").value) * 1000)} mV`], ["O₂ limit", $("bvIL").value === "1" ? "included" : "not used"]]) : dl([["Method", { both: "both lines", anodic: "anodic line only", cathodic: "cathodic line only" }[S.method]], ["Anodic", `${Math.round(w.aLo * 1000)}–${Math.round(w.aHi * 1000)} mV`], ["Cathodic", `${Math.round(w.cLo * 1000)}–${Math.round(w.cHi * 1000)} mV`], ["Rule", `start ≥ ${Math.round(w.etaMin * 1000)} mV, ≥ 1 decade`]]);
     const f = state(["aLo", "aHi", "cLo", "cHi"]); chip("chipWin", ...(f || (C[0].res && C[0].res.ok ? ["ok", "✓ fitted"] : ["er", "✗ no fit"])));
   }
-  function renderWL() {
-    S.crWL = null;
-    const okWL = validateGroup(["m0", "m1", "wlA", "wlT"]), filled = ["m0", "m1", "wlA", "wlT"].every((k) => $(k).value !== "");
-    if (okWL && filled) { try { S.crWL = T.rateG1(num($("m0").value), num($("m1").value), num($("wlA").value), num($("wlT").value), num($("rho").value)); } catch (e) { S.crWL = null; } }
-    const rows = [["Tafel fit", "electrochemical", S.cr && S.cr.mmy, "#b8602c"], ["Stern–Geary", "electrochemical", S.crSG && S.crSG.mmy, "#62321b"], ["Weight loss", "gravimetric", S.crWL && S.crWL.mmy, "#6b7380"]], mx = Math.max(...rows.map((r) => r[2] || 0));
-    let head = "";
-    if (S.crWL) {
-      const w = S.crWL, d = S.cr ? T.pctDiff(S.cr.mmy, w.mmy) : NaN;
-      head = `<div class="kvs">${kv("Mass lost", sig(w.W * 1000, 3) + " mg", `over ${$("wlT").value} h on ${$("wlA").value} cm²`)}${kv("Coupon rate", sig(w.mmy, 3) + " mm/y", sig(w.mpy, 3) + " mpy", "main", "Average rate over the whole exposure, from mass loss alone. ASTM G1 cleaning must remove corrosion products without attacking the metal.")}${kv("Fontana class", `<span class="chip ${rateCls(w.mpy)}" style="font-size:15px">${T.fontana(w.mpy)}</span>`, "uniform corrosion [7]")}${S.cr ? kv("vs the Tafel rate", fmt(d, 0) + " % apart", d <= 30 ? "consistent" : w.mmy < S.cr.mmy ? "coupon slower: a protective film may have built up over time" : "coupon faster: possible local attack or a changing surface", "", "A scan measures the rate at one moment; a coupon averages days or weeks. Films that grow with time usually make the coupon rate lower. The 30 % band is a working guide, not a standard.") : ""}</div>`;
-    }
-    $("bars").innerHTML = head + rows.map(([n, t, v, c]) => `<div class="bar"><span>${n} <span class="muted small">${t}</span></span><div class="track"><div class="fill" style="width:${v && mx ? (v / mx) * 100 : 0}%;background:${c}"></div></div><b>${v ? sig(v, 3) + " mm/y" : "–"}</b></div>`).join("") +
-      (S.crWL ? "" : `<p class="small muted" style="margin:4px 0 0">Fill in the four coupon values to add the gravimetric rate beside the two electrochemical ones.</p>`);
+  // ---------- weight-loss workspace (replicate coupons) ----------
+  S.coupons = [{ id: "C1" }, { id: "C2" }, { id: "C3" }];
+  const WLF = [["m0", "10.2500"], ["m1", "10.1480"], ["area", "12.50"], ["hours", "168"]];
+  function wlTable() {
+    $("wlBody").innerHTML = S.coupons.map((c, k) => `<tr data-k="${k}"><td><input data-f="id" value="${esc(c.id || "")}" aria-label="Coupon ${k + 1} name" style="min-width:56px"></td>${WLF.map(([f, ph]) => `<td><input data-f="${f}" type="number" step="any" placeholder="${ph}" value="${c[f] != null ? esc(c[f]) : ""}" aria-label="Coupon ${k + 1} ${f}"></td>`).join("")}<td class="r" data-o="W">–</td><td class="r" data-o="r">–</td><td>${S.coupons.length > 1 ? `<button class="rm" type="button" data-rm="${k}" aria-label="Remove coupon ${k + 1}">×</button>` : ""}</td></tr>`).join("");
+    renderWL();
   }
+  $("wlBody").addEventListener("input", (e) => { const i = e.target.closest("input"); if (!i) return; const k = +i.closest("tr").dataset.k; S.coupons[k][i.dataset.f] = i.value; renderWL(); });
+  $("wlBody").addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; S.coupons.splice(+b.dataset.rm, 1); wlTable(); });
+  $("wlAdd").addEventListener("click", () => { S.coupons.push({ id: "C" + (S.coupons.length + 1), area: S.coupons[0].area, hours: S.coupons[0].hours }); wlTable(); });
+  $("wlExample").addEventListener("click", () => {
+    S.coupons = [{ id: "C1", m0: "10.2500", m1: "10.1480", area: "12.50", hours: "168" }, { id: "C2", m0: "10.3100", m1: "10.2050", area: "12.50", hours: "168" }, { id: "C3", m0: "10.2800", m1: "10.1790", area: "12.50", hours: "168" }];
+    $("wlBlank").value = "0.0010"; $("wlMat").value = "steel"; setWlMat(); wlTable();
+    $("wlNote").textContent = "Example numbers for trying the page, not a measurement.";
+  });
+  function setWlMat() { const m = T.MATERIALS.find((x) => x.id === $("wlMat").value), custom = m.id === "custom"; $("wlRho").disabled = !custom; if (!custom) $("wlRho").value = m.rho; else if (!$("wlRho").value) $("wlRho").value = ""; validate("wlRho"); }
+  $("wlMat").addEventListener("change", () => { setWlMat(); renderWL(); });
+  ["wlRho", "wlBlank"].forEach((id) => $(id).addEventListener("input", () => { validate(id); renderWL(); }));
+  function renderWL() {
+    S.crWL = null; S.wl = null;
+    const rho = num($("wlRho").value), blank = num($("wlBlank").value);
+    const parsed = S.coupons.map((c) => ({ id: c.id, m0: num(c.m0), m1: num(c.m1), area: num(c.area), hours: num(c.hours), filled: WLF.every(([f]) => c[f] !== undefined && c[f] !== "") }));
+    const full = parsed.filter((c) => c.filled), R = full.length && rho > 0 ? T.weightLossReplicates(full, rho, blank) : null;
+    const byIdx = new Map(); if (R) full.forEach((c, i) => byIdx.set(parsed.indexOf(c), R.rows[i]));
+    [...$("wlBody").rows].forEach((tr, k) => {
+      const r = byIdx.get(k), cells = tr.querySelectorAll("td.r");
+      tr.querySelectorAll("input[type=number]").forEach((i) => i.classList.toggle("bad", !!(r && !r.ok)));
+      cells[0].textContent = r && r.ok ? sig(r.W * 1000, 3) : "–"; cells[1].textContent = r && r.ok ? sig(r.mmy, 3) : r && !r.ok ? "✗" : "–";
+      cells[1].title = r && !r.ok ? r.why : ""; tr.classList.toggle("flag", !!(r && r.flag));
+    });
+    const nOk = R ? R.n : 0;
+    $("wlNeed").innerHTML = !(rho > 0) ? "✎ Enter the coupon density above." : nOk === 0 ? "✎ Fill in the coupons: mass before and after cleaning, exposed area and time." : nOk === 1 ? "✎ Add at least one more coupon. One coupon gives a rate but no idea of the scatter between specimens." : "";
+    if ($("wlCyc").open) { cycOptions(); renderCyc(); }
+    if (!R || nOk === 0) { $("wlOut").innerHTML = ""; $("wlPlots").hidden = true; updateSteps(); return; }
+    S.wl = R; S.crWL = { mmy: R.mean, mpy: R.mpy, n: nOk };
+    setTimeout(() => drawWlPlots(R), 0);
+    const bad = R.rows.filter((r) => !r.ok), flagged = R.rows.filter((r) => r.flag);
+    const cvCls = !isFinite(R.cv) ? "g" : R.cv <= 10 ? "ok" : R.cv <= 25 ? "wa" : "er";
+    const tiles = `<div class="tiles" style="margin-top:14px">
+      <div class="tile"><div class="k">Mean rate</div><div class="v">${sig(R.mean, 3)} <small>mm/y</small></div><div class="s">${sig(R.mpy, 3)} mpy · ${nOk} coupons</div></div>
+      <div class="tile ${nOk > 1 ? "" : "g"}"><div class="k">95 % interval ${tipBtn("Mean ± t·s/√n, with Student's t for n − 1 degrees of freedom. With few coupons the interval is wide; that is the honest answer.")}</div><div class="v" style="font-size:20px">${nOk > 1 ? `${sig(R.ci.lo, 3)} – ${sig(R.ci.hi, 3)}` : "–"}</div><div class="s">${nOk > 1 ? `SD ${sig(R.sd, 2)} mm/y` : "needs two or more coupons"}</div></div>
+      <div class="tile ${cvCls}"><div class="k">Scatter (CV) ${tipBtn("Coefficient of variation: SD ÷ mean. Under 10 % is tight agreement, 10–25 % fair, over 25 % suggests uneven attack or a handling problem. These bands are a working guide, not a standard.")}</div><div class="v">${isFinite(R.cv) ? fmt(R.cv, 1) + " %" : "–"}</div><div class="s">range ${sig(R.min, 3)}–${sig(R.max, 3)} mm/y</div></div>
+      <div class="tile"><div class="k">Fontana class</div><div class="v" style="font-size:20px"><span class="chip ${rateCls(R.mpy)}" style="font-size:15px">${T.fontana(R.mpy)}</span></div><div class="s">of the mean rate [7]</div></div></div>`;
+    const notes = [];
+    if (R.blank > 0) notes.push(`Each coupon's mass loss is corrected by ${sig(R.blank * 1000, 3)} mg lost by the cleaning control [3].`);
+    else notes.push("No cleaning control entered, so metal removed during cleaning is counted as corrosion. Fine if the cleaning is gentle; otherwise run a blank [3].");
+    if (flagged.length) notes.push(`<b>${flagged.map((r) => esc(r.id)).join(", ")}</b> sits more than 25 % from the others (highlighted). Check it for pitting, crevice under the holder, or a weighing slip before averaging.`);
+    if (bad.length) notes.push(`${bad.map((r) => esc(r.id)).join(", ")} left out: ${bad[0].why}.`);
+    const cmp = S.cr ? `<h3 style="font-size:16px;margin:16px 0 4px">Against the polarization result</h3><div class="bars">${[["Weight loss", "mean of " + nOk, R.mean, "#6b7380"], ["Tafel fit", "electrochemical", S.cr.mmy, "#b8602c"], ["Stern–Geary", "electrochemical", S.crSG && S.crSG.mmy, "#62321b"]].map(([n, t, v, c], i, a) => { const mx = Math.max(...a.map((x) => x[2] || 0)); return `<div class="bar"><span>${n} <span class="muted small">${t}</span></span><div class="track"><div class="fill" style="width:${v ? v / mx * 100 : 0}%;background:${c}"></div></div><b>${v ? sig(v, 3) + " mm/y" : "–"}</b></div>`; }).join("")}</div><p class="small muted" style="margin:6px 0 0">${fmt(T.pctDiff(S.cr.mmy, R.mean), 0)} % apart. A scan is a snapshot of minutes; coupons average the whole exposure, so films that build up over time usually make the coupon rate lower.</p>` : `<p class="small muted" style="margin:14px 0 0">Load a polarization scan in the other workspace to compare the two techniques.</p>`;
+    $("wlOut").innerHTML = tiles + `<div class="msg ${flagged.length || bad.length ? "wa" : "ok"}">${notes.join(" ")}</div>` + cmp;
+    updateSteps();
+  }
+  // ---------- weight-loss plots ----------
+  function axes(g, L, Tm, pw, ph, xs, ys, X, Y, xlab, ylab, xfmt, yfmt) {
+    g.font = "12px system-ui, sans-serif"; g.textBaseline = "middle"; g.strokeStyle = "#e2e5e9"; g.lineWidth = 1; g.fillStyle = "#6b7380";
+    g.textAlign = "center"; xs.forEach((v) => { g.beginPath(); g.moveTo(X(v), Tm); g.lineTo(X(v), Tm + ph); g.stroke(); g.fillText(xfmt(v), X(v), Tm + ph + 14); });
+    g.textAlign = "right"; ys.forEach((v) => { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + pw, Y(v)); g.stroke(); g.fillText(yfmt(v), L - 6, Y(v)); });
+    g.strokeStyle = "#1a1d22"; g.lineWidth = 1.2; g.strokeRect(L, Tm, pw, ph); g.fillStyle = "#1a1d22"; g.textAlign = "center"; g.fillText(xlab, L + pw / 2, Tm + ph + 32);
+    g.save(); g.translate(13, Tm + ph / 2); g.rotate(-Math.PI / 2); g.fillText(ylab, 0, 0); g.restore();
+  }
+  const ticks = (a, b, n) => { const st = niceStep((b - a) / n), out = []; for (let v = Math.ceil(a / st) * st; v <= b + st * 1e-9; v += st) out.push(+v.toPrecision(12)); return out; };
+  function drawWlPlots(R) {
+    const good = R.rows.filter((r) => r.ok); $("wlPlots").hidden = !good.length; if (!good.length) return;
+    // 1. rate per coupon
+    let cv = $("wlRateCv"); if (cv.clientWidth) { const { g, w, h } = setupCanvas(cv), L = 64, Rm = 12, Tm = 14, B = 44, pw = w - L - Rm, ph = h - Tm - B;
+      const ys = good.map((r) => r.mmy).concat(R.n > 1 ? [R.ci.lo, R.ci.hi] : []).concat([R.mean * 0.75, R.mean * 1.25]), y0 = Math.min(...ys) * 0.97, y1 = Math.max(...ys) * 1.03;
+      const X = (k) => L + (k + 0.5) / good.length * pw, Y = (v) => Tm + (1 - (v - y0) / (y1 - y0)) * ph;
+      g.fillStyle = "rgba(184,96,44,0.12)"; if (R.n > 1) g.fillRect(L, Y(R.ci.hi), pw, Y(R.ci.lo) - Y(R.ci.hi));
+      axes(g, L, Tm, pw, ph, [], ticks(y0, y1, 5), X, Y, "coupon", "rate (mm/y)", () => "", (v) => sig(v, 3));
+      g.textAlign = "center"; g.fillStyle = "#555c68"; good.forEach((r, k) => g.fillText(r.id || "#" + (k + 1), X(k), Tm + ph + 14));
+      g.setLineDash([5, 4]); g.strokeStyle = "#9aa2ad"; g.lineWidth = 1.2; [0.75, 1.25].forEach((f) => { g.beginPath(); g.moveTo(L, Y(R.mean * f)); g.lineTo(L + pw, Y(R.mean * f)); g.stroke(); }); g.setLineDash([]);
+      g.strokeStyle = "#9a4c22"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(L, Y(R.mean)); g.lineTo(L + pw, Y(R.mean)); g.stroke();
+      g.fillStyle = "#9a4c22"; g.textAlign = "left"; g.font = "600 12px system-ui, sans-serif"; g.fillText(`mean ${sig(R.mean, 3)}`, L + 6, Y(R.mean) - 9);
+      good.forEach((r, k) => { g.beginPath(); g.arc(X(k), Y(r.mmy), 6, 0, 6.283); g.fillStyle = r.flag ? "#f59e0b" : "#1a1d22"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); });
+      $("wlRateCap").textContent = `${R.n} coupons · mean ${sig(R.mean, 3)} mm/y${R.n > 1 ? ` · 95 % interval ${sig(R.ci.lo, 3)}–${sig(R.ci.hi, 3)}` : ""} · dashed: ±25 % of the mean.`;
+      cv.setAttribute("aria-label", "Rate of each coupon: " + good.map((r) => `${r.id} ${sig(r.mmy, 3)} mm/y`).join(", ") + `; mean ${sig(R.mean, 3)}.`); }
+    // 2. mass loss per area vs time, line through origin
+    cv = $("wlTimeCv"); if (cv.clientWidth) { const { g, w, h } = setupCanvas(cv), L = 64, Rm = 14, Tm = 14, B = 44, pw = w - L - Rm, ph = h - Tm - B;
+      const P = good.map((r) => ({ t: r.hours, y: r.W * 1000 / r.area, id: r.id, flag: r.flag })), tMax = Math.max(...P.map((p) => p.t)) * 1.1, yMax = Math.max(...P.map((p) => p.y)) * 1.15;
+      const k = P.reduce((a, p) => a + p.t * p.y, 0) / P.reduce((a, p) => a + p.t * p.t, 0);   // least squares through the origin
+      const X = (v) => L + v / tMax * pw, Y = (v) => Tm + (1 - v / yMax) * ph;
+      axes(g, L, Tm, pw, ph, ticks(0, tMax, 5), ticks(0, yMax, 5), X, Y, "exposure time (h)", "mass loss (mg/cm²)", (v) => sig(v, 3), (v) => sig(v, 3));
+      g.strokeStyle = "#9a4c22"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(tMax), Y(k * tMax)); g.stroke();
+      P.forEach((p) => { g.beginPath(); g.arc(X(p.t), Y(p.y), 6, 0, 6.283); g.fillStyle = p.flag ? "#f59e0b" : "#1a1d22"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); });
+      const rho = num($("wlRho").value), cr = k / 1000 / rho * 10 * 8760;   // mg/cm²/h → mm/y
+      g.fillStyle = "#9a4c22"; g.textAlign = "left"; g.font = "600 12px system-ui, sans-serif"; g.fillText(`slope ${sig(k, 3)} mg/cm²·h → ${sig(cr, 3)} mm/y`, L + 8, Tm + 12);
+      const oneT = new Set(P.map((p) => p.t)).size === 1;
+      $("wlTimeCap").textContent = oneT ? "All coupons share one exposure time, so the points stack. Pull coupons at several times to see whether the rate slows." : "Points below the line at long times mean the rate is slowing, often as a protective film forms.";
+      cv.setAttribute("aria-label", `Mass loss per area against time; slope ${sig(k, 3)} mg per cm² per hour, ${sig(cr, 3)} mm per year.`); }
+    // detection limit for the pop-up
+    const A = good.reduce((a, r) => a + r.area, 0) / good.length, Th = good.reduce((a, r) => a + r.hours, 0) / good.length, rho = num($("wlRho").value);
+    const lim = 8.76e4 * 0.0002 / (A * Th * rho);
+    $("wlLimit").innerHTML = `With a 0.1 mg balance, two weighings make a mass loss below about 0.2 mg unreliable. For your coupons (${sig(A, 3)} cm², ${sig(Th, 3)} h, ρ ${sig(rho, 3)} g/cm³) that is a rate of about <b>${sig(lim, 2)} mm/y</b>. Your mean, ${sig(R.mean, 3)} mm/y, is ${sig(R.mean / lim, 2)} times that${R.mean / lim < 10 ? ": close to the limit, so expose longer or use larger coupons" : ", comfortably above it"}. This is an estimate, not a value from a standard.`;
+  }
+  // ---------- repeated cleaning (G1 7.1.2.1) ----------
+  function cycOptions() { const sel = $("cycCoupon"), cur = sel.value; sel.innerHTML = S.coupons.map((c, k) => `<option value="${k}">${esc(c.id || "#" + (k + 1))}</option>`).join(""); if (cur && +cur < S.coupons.length) sel.value = cur; }
+  function renderCyc() {
+    const k = +$("cycCoupon").value || 0, c = S.coupons[k] || {}, m0 = num(c.m0), masses = $("cycMasses").value.split(/[,;\s]+/).filter(Boolean).map(Number);
+    const r = isFinite(m0) ? T.cleaningCycles(m0, masses, Math.round(num($("cycFrom").value))) : { ok: false, why: "enter this coupon's mass before exposure in the table" };
+    S.cyc = r.ok ? { k, r } : null; $("cycApply").disabled = !r.ok;
+    const cv = $("cycCv"); if (!cv.clientWidth) return;
+    const { g, w, h } = setupCanvas(cv), L = 76, Rm = 14, Tm = 14, B = 44, pw = w - L - Rm, ph = h - Tm - B;
+    if (!r.ok) { g.fillStyle = "#555c68"; g.font = "14px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(masses.length ? "Can't fit yet: " + r.why : "Enter the masses after each cleaning cycle", w / 2, h / 2); $("cycCap").textContent = ""; return; }
+    const ms = r.pts.map((p) => p.m).concat([r.mZero]), y0 = Math.min(...ms), y1 = Math.max(...ms), pad = (y1 - y0) * 0.12 || 0.0005, cMax = r.pts.length + 0.5;
+    const X = (v) => L + v / cMax * pw, Y = (v) => Tm + (1 - (v - (y0 - pad)) / (y1 - y0 + 2 * pad)) * ph;
+    axes(g, L, Tm, pw, ph, r.pts.map((p) => p.c).concat([0]), ticks(y0 - pad, y1 + pad, 5), X, Y, "cleaning cycle", "coupon mass (g)", (v) => String(v), (v) => fmt(v, 4));
+    g.setLineDash([6, 4]); g.strokeStyle = "#9a4c22"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(0), Y(r.mZero)); g.lineTo(X(r.pts.length), Y(r.mZero + r.slope * r.pts.length)); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = "#6b7380"; g.lineWidth = 1.5; g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(X(p.c), Y(p.m)) : g.moveTo(X(p.c), Y(p.m)))); g.stroke();
+    r.pts.forEach((p) => { g.beginPath(); g.arc(X(p.c), Y(p.m), 5.5, 0, 6.283); g.fillStyle = p.c >= r.from ? "#9a4c22" : "#1a1d22"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); });
+    g.beginPath(); g.arc(X(0), Y(r.mZero), 7, 0, 6.283); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#9a4c22"; g.lineWidth = 3; g.stroke();
+    g.fillStyle = "#7c3d1e"; g.font = "600 12px system-ui, sans-serif"; g.textAlign = "left"; g.fillText(`zero-cycle mass ${fmt(r.mZero, 4)} g`, X(0) + 12, Y(r.mZero) - 12);
+    $("cycCap").innerHTML = `Steady line from cycle ${r.from}: ${sig(r.perCycle * 1000, 2)} mg of base metal per cycle. Corrected mass loss: <b>${sig(r.lossCorr * 1000, 4)} mg</b> (${fmt(m0, 4)} − ${fmt(r.mZero, 4)} g). Using the last weighing instead would add ${sig((r.mZero - r.pts[r.pts.length - 1].m) * 1000, 2)} mg of cleaning loss.`;
+  }
+  ["cycCoupon", "cycMasses", "cycFrom"].forEach((id) => $(id).addEventListener("input", renderCyc));
+  $("cycCoupon").addEventListener("change", renderCyc);
+  $("cycApply").addEventListener("click", () => { if (!S.cyc) return; S.coupons[S.cyc.k].m1 = S.cyc.r.mZero.toFixed(5); wlTable(); $("wlNote").textContent = `${S.coupons[S.cyc.k].id}: mass after cleaning set to the zero-cycle value. If you use this, leave the cleaning control empty so the correction isn't counted twice.`; });
+  $("cycExample").addEventListener("click", () => { if (!S.coupons[0].m0) $("wlExample").click(); $("cycCoupon").value = "0"; $("cycMasses").value = "10.1700, 10.1492, 10.1488, 10.1484, 10.1480"; $("cycFrom").value = 2; renderCyc(); });
+  $("wlCyc").addEventListener("toggle", () => { if ($("wlCyc").open) { cycOptions(); renderCyc(); } });
+  // ---------- pop-up: science and limits ----------
+  $("wlSciBtn").addEventListener("click", () => $("wlSci").showModal());
+  $("wlSci").addEventListener("click", (e) => { if (e.target.closest("[data-close]") || e.target === $("wlSci")) $("wlSci").close(); const t = e.target.closest("[data-dt]"); if (t) { $("wlSci").querySelectorAll("[data-dt]").forEach((b) => { b.setAttribute("aria-selected", b === t); $(b.dataset.dt).hidden = b !== t; }); } });
+
+  // ---------- technique switch ----------
+  function setMode(m) {
+    $("m-pol").setAttribute("aria-selected", m === "pol"); $("m-wl").setAttribute("aria-selected", m === "wl");
+    $("polWs").hidden = m !== "pol"; $("wlWs").hidden = m !== "wl";
+    if (m === "wl" && !$("wlRho").value) { $("wlMat").value = $("mat").value; setWlMat(); }
+    if (m === "pol") setTimeout(() => { drawTafel(); drawRp(); }, 30); else renderWL();
+    if (m === "pol" && C[0].res) renderKeys();
+  }
+  $("m-pol").addEventListener("click", () => setMode("pol")); $("m-wl").addEventListener("click", () => setMode("wl"));
   function renderDecisions() {
     validate("allow");
     const al = num($("allow").value), life = (cr) => (cr && al > 0 ? sig(T.serviceLife(al, cr.mmy), 3) + " years" : "–");
     $("lifeOut").innerHTML = `<table><thead><tr><th>Rate used</th><th>mm/y</th><th>Life</th></tr></thead><tbody>
       <tr><td>Tafel fit</td><td>${S.cr ? sig(S.cr.mmy, 3) : "–"}</td><td><b>${life(S.cr)}</b></td></tr><tr><td>Stern–Geary</td><td>${S.crSG ? sig(S.crSG.mmy, 3) : "–"}</td><td>${life(S.crSG)}</td></tr><tr><td>Weight loss</td><td>${S.crWL ? sig(S.crWL.mmy, 3) : "–"}</td><td>${life(S.crWL)}</td></tr></tbody></table>
-      <p class="small" style="margin:6px 0 0">Design on the highest rate, which gives the shortest life. Uniform corrosion only.</p>`;
+      ${S.spread && S.cr && al > 0 ? (() => { const ew = num($("ew").value), rho = num($("rho").value), a = T.serviceLife(al, T.rateG102(S.spread.p90, ew, rho).mmy), b = T.serviceLife(al, T.rateG102(S.spread.p10, ew, rho).mmy); return `<p class="small" style="margin:6px 0 0">Across acceptable fit windows the Tafel life ranges <b>${sig(a, 3)}–${sig(b, 3)} years</b>.</p>`; })() : ""}
+      <p class="small" style="margin:6px 0 0">Design on the highest rate, which gives the shortest life. Uniform corrosion only; pitting or crevice attack can shorten it sharply.</p>`;
     const r1 = C[0].res, r2 = C[1].res, ew = num($("ew").value), rho = num($("rho").value);
     if (!C[1].prep) { $("cmpOut").innerHTML = `<p class="small" style="margin:0">Load a second scan at the top (for example with an inhibitor) to compare it here. You'll get both results side by side and the inhibitor efficiency.</p>`; return; }
     const row = (k, a, b) => `<tr><td>${k}</td><td>${a}</td><td>${b}</td></tr>`, g = (r, f) => (r && r.ok ? f(r) : "–");
@@ -493,7 +615,7 @@
   // ---------- downloads ----------
   function rows() {
     const r = C[0].res, ref = refName(), m = T.MATERIALS.find((x) => x.id === $("mat").value);
-    const out = [["file", C[0].name + (C[0].demo ? " (synthetic demo, not lab data)" : "")], ["file_format", C[0].parsed ? C[0].parsed.format : ""], ["metal", m.name], ["EW", $("ew").value], ["density_g_cm3", $("rho").value], ["area_cm2", $("area").value], ["reference_electrode", ref.name], ["scan_rate_mV_s", $("scanRate").value], ["iR_correction", $("irMode").value === "eis" ? "Ru = " + $("ru").value + " ohm (EIS)" : $("irMode").selectedOptions[0].text], ["method", methodName[S.method]]];
+    const out = [["file", C[0].name + (C[0].demo ? " (rebuilt from published parameters [12], not raw data)" : "")], ["file_format", C[0].parsed ? C[0].parsed.format : ""], ["metal", m.name], ["EW", $("ew").value], ["density_g_cm3", $("rho").value], ["area_cm2", $("area").value], ["reference_electrode", ref.name], ["scan_rate_mV_s", $("scanRate").value], ["iR_correction", $("irMode").value === "eis" ? "Ru = " + $("ru").value + " ohm (EIS)" : $("irMode").selectedOptions[0].text], ["method", methodName[S.method]]];
     if (r && r.ok) {
       const w = getWin();
       if (S.method !== "full") out.push(["fit_start_rule_mV", Math.round(w.etaMin * 1000)], ["anodic_window_mV", `${Math.round(w.aLo * 1000)} to ${Math.round(w.aHi * 1000)}`], ["cathodic_window_mV", `${Math.round(w.cLo * 1000)} to ${Math.round(w.cHi * 1000)}`]);
@@ -503,7 +625,7 @@
       if (S.spread) out.push(["icorr_window_p10", sig(uA(S.spread.p10), 4)], ["icorr_window_p90", sig(uA(S.spread.p90), 4)]);
       if (S.cr) out.push(["cr_mm_y", sig(S.cr.mmy, 4)], ["cr_mpy", sig(S.cr.mpy, 4)], ["mr_g_m2_d", sig(S.cr.mr, 4)], ["fontana_class", T.fontana(S.cr.mpy)]);
       if (C[0].sg && C[0].sg.ok) out.push(["rp_ohm_cm2", sig(C[0].sg.rp, 4)], ["B_mV", fmt(C[0].sg.B * 1000, 2)], ["icorr_stern_geary_uA_cm2", sig(uA(C[0].sg.icorr), 4)]);
-      if (S.crWL) out.push(["cr_weight_loss_mm_y", sig(S.crWL.mmy, 4)]);
+      if (S.wl && S.wl.n) { out.push(["weight_loss_coupons", S.wl.n], ["weight_loss_mean_mm_y", sig(S.wl.mean, 4)], ["weight_loss_sd_mm_y", isFinite(S.wl.sd) ? sig(S.wl.sd, 3) : ""], ["weight_loss_cv_pc", isFinite(S.wl.cv) ? fmt(S.wl.cv, 1) : ""], ["weight_loss_cleaning_correction_g", S.wl.blank]); S.wl.rows.forEach((r) => out.push(["coupon_" + r.id, r.ok ? sig(r.mmy, 4) + " mm/y" : "excluded: " + r.why])); }
       if (num($("allow").value) > 0 && S.cr) out.push(["service_life_years", sig(T.serviceLife(num($("allow").value), S.cr.mmy), 4)]);
       if (C[1].res && C[1].res.ok) out.push(["curve2_file", C[1].name], ["curve2_icorr_uA_cm2", sig(uA(C[1].res.icorr), 4)], ["inhibitor_efficiency_pc", fmt(T.inhibitorEfficiency(r.icorr, C[1].res.icorr), 1)]);
       r.checks.forEach((k, j) => out.push(["check_" + (j + 1), (k.level === "ok" ? "PASS " : k.level === "bad" ? "FAIL " : "WARN ") + k.text]));
@@ -511,6 +633,8 @@
     return out;
   }
   function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+  function renderPreview() { const t = $("dlPreview"); if (!t || !t.open) return; $("dlPreviewBody").innerHTML = `<div class="scroll" style="max-height:320px;overflow:auto"><table><thead><tr><th>Quantity</th><th>Value</th></tr></thead><tbody>${rows().map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</tbody></table></div>`; }
+  $("dlPreview").addEventListener("toggle", renderPreview);
   $("dlCsv").addEventListener("click", () => download("tafelwise_results.csv", "quantity,value\n" + rows().map(([k, v]) => `${k},"${String(v).replace(/"/g, '""')}"`).join("\n") + "\n", "text/csv"));
   $("dlTxt").addEventListener("click", () => download("tafelwise_summary.txt", "TafelWise summary (" + new Date().toLocaleString("en-GB") + ")\n\n" + rows().map(([k, v]) => k.padEnd(28) + v).join("\n") + "\n\nMethods: Tafel lines start at least 50 mV from Ecorr and span at least one decade (McCafferty 2005; Tait 1994); whole-curve fit after Flitt & Schweinsberg 2005; rate by ASTM G102; Stern-Geary by ASTM G59; weight loss by ASTM G1; Ru by EIS (Metrohm AN-EC-036).\n", "text/plain"));
   $("printBtn").addEventListener("click", () => window.print());
@@ -544,6 +668,8 @@
   $("stepNav").addEventListener("click", (e) => {
     const a = e.target.closest("a[data-go]"); if (!a) return; e.preventDefault();
     const g = a.dataset.go;
+    if (g === "mode-wl") { setMode("wl"); $("wlWs").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (!["sLim", "refs"].includes(g)) setMode("pol");
     if (g.startsWith("t-")) { if ($("resultsMain").hidden) return $("sData").scrollIntoView({ behavior: "smooth" }); showTab(g); $("explorer").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     const t = $(g); if (!t || t.hidden) return $("sData").scrollIntoView({ behavior: "smooth" });
     if (t.tagName === "DETAILS") t.open = true; t.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -558,7 +684,7 @@
     set("t-unc", r && r.ok ? "ok" : "");
     set("sSet", !loaded ? "" : setBad ? "er" : setNeed ? "in" : "ok");
     set("sKey", r && r.ok ? "ok" : "");
-    set("sWL", S.crWL ? "ok" : loaded ? "in" : "");
+    set("mode-wl", S.crWL ? (S.crWL.n > 1 ? "ok" : "in") : "");
   }
 
   // ---------- tabs ----------
@@ -575,19 +701,19 @@
   on(["eCol", "iCol", "eUnit", "iUnit", "area", "irMode", "ru", "area2"], "change", () => recompute(true));
   on(["area", "ru", "area2"], "input", () => { if (validate("area") && validate("ru")) recompute(false); else { hideMain(); updateNav(); } });
   on(["refEl", "scanRate", "ew", "rho", "label1", "label2"], "input", () => recompute(false));
-  ["area", "ew", "rho", "ru", "aLo", "aHi", "cLo", "cHi", "m0", "m1", "wlA", "wlT", "allow", "scanRate", "area2"].forEach((id) => $(id).addEventListener("blur", () => { validate(id); updateNav(); }));
+  ["area", "ew", "rho", "ru", "aLo", "aHi", "cLo", "cHi", "allow", "scanRate", "area2"].forEach((id) => $(id).addEventListener("blur", () => { validate(id); updateNav(); }));
   $("mat").addEventListener("change", () => { setMaterial(); recompute(false); });
   $("irMode").addEventListener("change", () => validate("ru"));
   on(["aLo", "aHi", "cLo", "cHi"], "input", () => { ["aLo", "aHi", "cLo", "cHi"].forEach(validate); fit(); });
   on(["etaMin"], "change", doAutoFit); $("autoBtn").addEventListener("click", doAutoFit);
   on(["bvRange", "bvIL", "rpWin"], "change", () => fit());
-  on(["m0", "m1", "wlA", "wlT"], "input", () => { renderWL(); renderDecisions(); renderKeys(); updateNav(); });
   on(["allow"], "input", () => { renderDecisions(); renderKeys(); });
   $("methodSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.method = b.dataset.m; $("methodSeg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); if (C[0].prep) fit(); });
   function setView(v) { S.view = v; $("viewSeg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v)); drawTafel(); }
   $("viewSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); });
   document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener("click", () => { const t = document.querySelector(a.getAttribute("href")); if (t && t.tagName === "DETAILS") t.open = true; }));
   document.querySelectorAll("details").forEach((d) => d.addEventListener("toggle", () => { if (d.open) setTimeout(() => { drawExamples(); drawRp(); }, 30); }));
-  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawTafel(); drawRp(); drawExamples(); }, 120); });
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawTafel(); drawRp(); drawExamples(); if (S.wl && S.wl.n) drawWlPlots(S.wl); if ($("wlCyc").open) renderCyc(); }, 120); });
+  setWlMat(); wlTable();
   drawExamples(); updateNav();
 })();

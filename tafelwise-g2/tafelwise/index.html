@@ -268,6 +268,56 @@
   .verdict b { color:var(--b800); }
   .keyGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } @media (max-width:820px){ .keyGrid { grid-template-columns:1fr; } }
   .keys h4 { margin:0 0 2px; font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--g600); }
+  /* technique switch: two separate workspaces */
+  .modeBar { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0 4px; }
+  @media (max-width:640px){ .modeBar { grid-template-columns:1fr; } }
+  .mode { display:grid; grid-template-columns:46px minmax(0,1fr); gap:12px; align-items:center; text-align:left; background:#fff; border:1.5px solid var(--g200); border-radius:14px; padding:12px 14px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  .mode:hover { border-color:var(--b300); }
+  .mode .mi { width:46px; height:46px; border-radius:12px; display:grid; place-items:center; background:var(--g100); color:var(--g700); font:700 15px/1 Georgia,serif; }
+  .mode b { display:block; font-size:16px; } .mode span.s { display:block; font-size:13px; color:var(--g600); }
+  .mode[aria-selected=true] { border-color:var(--b600); background:var(--b50); box-shadow:0 0 0 3px var(--b100); }
+  .mode[aria-selected=true] .mi { background:var(--b600); color:#fff; } .mode[aria-selected=true] b { color:var(--b800); }
+  /* settings as a card grid */
+  .setGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:8px; align-items:start; }
+  @media (max-width:820px){ .setGrid { grid-template-columns:1fr; } }
+  .setGrid > details.sec { margin-top:0; } .setGrid > details.sec[open] { grid-column:1/-1; }
+  details.sec > summary { display:grid !important; grid-template-columns:28px minmax(0,1fr) auto auto; gap:6px 10px; align-items:center; }
+  details.sec > summary .ttl { font-size:16px; } details.sec > summary .tipBtn { display:none; }
+  .spec { grid-column:2/-1; display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 12px; margin:2px 0 0; font-size:13.5px; font-weight:400; }
+  .spec dt { color:var(--g600); } .spec dd { margin:0; color:var(--g900); font-weight:600; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .spec dd.in { color:var(--in700); } .spec dd.wa { color:var(--wa700); } .spec dd.er { color:var(--er700); }
+  details.sec .edit { font-size:12.5px; font-weight:600; color:var(--g600); border:1px solid var(--line); border-radius:999px; padding:2px 10px; background:#fff; }
+  details.sec[open] .edit::after { content:" ✕"; }
+  /* key points */
+  .tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:4px 0 12px; } @media (max-width:820px){ .tiles { grid-template-columns:1fr 1fr; } }
+  .tile { border-radius:12px; padding:12px 14px; background:#fff; border:1px solid var(--line); border-top:4px solid var(--b600); }
+  .tile .k { font-size:12.5px; color:var(--g600); text-transform:uppercase; letter-spacing:.05em; font-weight:700; }
+  .tile .v { font-size:26px; font-weight:800; line-height:1.15; margin-top:2px; } .tile .v small { font-size:14px; font-weight:600; color:var(--g700); }
+  .tile .s { font-size:13px; color:var(--g600); margin-top:2px; }
+  .tile.ok { border-top-color:var(--ok500); } .tile.wa { border-top-color:var(--wa500); } .tile.in { border-top-color:var(--in500); } .tile.g { border-top-color:var(--g500); }
+  /* weight-loss workspace */
+  .wlTbl input { width:100%; min-width:84px; padding:6px 8px; border:1.5px solid var(--g300); border-radius:7px; font-variant-numeric:tabular-nums; }
+  .wlTbl input:placeholder-shown { border:1.5px dashed var(--in300); background:var(--in50); }
+  .wlTbl input.bad { border-color:var(--er500); }
+  .wlTbl td { vertical-align:middle; } .wlTbl td.r { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .wlTbl tr.flag td { background:var(--wa100); } .wlTbl .rm { border:0; background:none; color:var(--g500); cursor:pointer; font-size:18px; }
+  .wlTbl .rm:hover { color:var(--er700); }
+  .wlSteps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:10px 0 4px; } @media (max-width:820px){ .wlSteps { grid-template-columns:1fr 1fr; } }
+  .wlSteps div { background:var(--g50); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13.5px; --muted:var(--g600); }
+  .wlSteps b { display:block; color:var(--b800); }
+  /* pop-up window */
+  dialog.sci { width:min(820px,94vw); max-height:88vh; border:1px solid var(--line); border-radius:16px; padding:0; box-shadow:0 24px 60px rgba(0,0,0,.3); color:var(--text); }
+  dialog.sci::backdrop { background:rgba(26,29,34,.55); }
+  dialog.sci .dh { position:sticky; top:0; background:#fff; display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line); z-index:1; }
+  dialog.sci .dh h2 { margin:0; font-size:19px; flex:1; } dialog.sci .db { padding:6px 18px 18px; overflow:auto; }
+  dialog.sci h3 { font-size:15.5px; margin:16px 0 6px; color:var(--b800); } dialog.sci p, dialog.sci li { font-size:14.5px; }
+  dialog.sci .close { border:1px solid var(--line); background:#fff; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:18px; color:var(--g700); }
+  dialog.sci .close:hover { background:var(--g100); }
+  .dtabs { display:flex; gap:6px; flex-wrap:wrap; padding:10px 18px 0; } .dtabs button { border:1.5px solid var(--g200); background:#fff; border-radius:999px; padding:5px 14px; cursor:pointer; font-weight:600; font-size:14px; color:var(--g700); }
+  .dtabs button[aria-selected=true] { border-color:var(--b600); background:var(--b50); color:var(--b800); }
+  .plots2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:14px; } @media (max-width:820px){ .plots2 { grid-template-columns:1fr; } }
+  .plotCard { border:1px solid var(--line); border-radius:12px; background:#fff; overflow:hidden; } .plotCard h4 { margin:0; padding:8px 12px; font-size:14.5px; background:var(--g50); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:6px; }
+  .plotCard p { margin:0; padding:6px 12px 10px; font-size:13px; color:var(--g600); }
   [hidden] { display:none !important; }
   .hero .wrap { position:relative; }
   @media (max-width:600px){ .heroLogo { width:72px; height:72px; } .hero { padding-top:64px; } }
@@ -313,12 +363,17 @@
   <a href="#sSet" data-go="sSet"><span class="d">6</span>Settings</a>
   <a href="#sKey" data-go="sKey"><span class="d">7</span>Key points</a>
   <span class="sep"></span>
-  <a href="#sWL" data-go="sWL"><span class="d">W</span>Weight loss <span class="opt">separate test</span></a>
+  <a href="#wlWs" data-go="mode-wl"><span class="d">Δm</span>Weight loss <span class="opt">separate technique</span></a>
   <a href="#sLim" data-go="sLim"><span class="d">!</span>Limits</a>
   <a href="#refs" data-go="refs"><span class="d">§</span>Sources</a>
 </div></nav>
 
 <main class="wrap">
+  <div class="modeBar" role="tablist" aria-label="Technique">
+    <button class="mode" role="tab" id="m-pol" aria-selected="true" aria-controls="polWs"><span class="mi">E/i</span><span><b>Polarization scan</b><span class="s">electrochemical · Tafel, Stern–Geary · minutes</span></span></button>
+    <button class="mode" role="tab" id="m-wl" aria-selected="false" aria-controls="wlWs"><span class="mi">Δm</span><span><b>Weight-loss coupons</b><span class="s">gravimetric · ASTM G1 / G31 · days to weeks</span></span></button>
+  </div>
+  <div id="polWs" role="tabpanel" aria-labelledby="m-pol">
   <section class="card" id="sData">
     <div class="hd"><span class="num">1</span><h2>Load your scan</h2><span class="tech">potentiodynamic E–I data · CSV, TXT, Gamry .DTA, EC-Lab .mpt, Autolab, CHI</span></div>
     <div class="slots">
@@ -415,6 +470,7 @@
         <div><h3 style="margin:0 0 4px;font-size:16px">Curve 1 vs Curve 2</h3><div id="cmpOut"></div></div>
       </div>
       <div class="btns" style="margin-top:16px"><button class="btn" id="dlCsv" type="button">Download results (CSV)</button><button class="btn ghost" id="dlTxt" type="button">Download summary (text)</button><button class="btn ghost" id="printBtn" type="button">Print / save as PDF</button></div>
+      <details class="box" id="dlPreview"><summary>Preview what the download contains <span class="sumv">every number, setting and check, as saved</span></summary><div class="body" id="dlPreviewBody"></div></details>
     </section>
     </div>
     </div>
@@ -422,8 +478,9 @@
     <section class="card settings" id="sSet">
       <div class="hd"><span class="num">2</span><h2>Settings behind this result</h2><span class="tech">open any group to change it</span></div>
       <div class="key2" aria-label="Colour key"><span class="chip ok">✓ done</span><span class="chip wa">! check</span><span class="chip er">✗ wrong value</span><span class="chip in">✎ your input needed</span></div>
-      <details class="box sec" id="gData"><summary><span class="ico">⇪</span>Data file &amp; sample <span class="sumv" id="sumFile"></span><span class="chip" id="chipFile"></span><span class="chev">›</span></summary><div class="body"><div class="fields" id="grpCols"></div><div class="fields f3" id="grpCell"></div><div class="fields f2" id="grpLabels"></div></div></details>
-      <details class="box sec" id="gMetal"><summary><span class="ico">Fe</span>Metal <span class="sumv" id="sumMetal"></span><span class="chip" id="chipMetal"></span><span class="chev">›</span></summary><div class="body">
+      <div class="setGrid">
+      <details class="box sec" id="gData"><summary><span class="ico">⇪</span><span class="ttl">Data file &amp; sample</span><span class="chip" id="chipFile"></span><span class="edit">Edit</span><dl class="spec" id="sumFile"></dl></summary><div class="body"><div class="fields" id="grpCols"></div><div class="fields f3" id="grpCell"></div><div class="fields f2" id="grpLabels"></div></div></details>
+      <details class="box sec" id="gMetal"><summary><span class="ico">Fe</span><span class="ttl">Metal</span><span class="chip" id="chipMetal"></span><span class="edit">Edit</span><dl class="spec" id="sumMetal"></dl></summary><div class="body">
         <div class="fields f3" id="grpMetal"></div>
         <details class="box"><summary>How to work out the equivalent weight of an alloy <span class="sumv">ASTM G102 §7 [1]</span></summary><div class="body howto">
           <p style="margin:8px 0 4px">EW is the mass of metal lost per mole of electrons. For a pure metal it is atomic mass ÷ ion charge (Fe → Fe²⁺: 55.85 ÷ 2 = 27.92). For an alloy, each element dissolves in proportion to its share:</p>
@@ -437,8 +494,8 @@
             <tbody><tr><td>Fe</td><td class="n">0.71</td><td class="n">2</td><td class="n">55.85</td><td class="n">0.02543</td></tr><tr><td>Cr</td><td class="n">0.19</td><td class="n">3</td><td class="n">52.00</td><td class="n">0.01096</td></tr><tr><td>Ni</td><td class="n">0.10</td><td class="n">2</td><td class="n">58.69</td><td class="n">0.00341</td></tr><tr><td colspan="4"><b>Sum → EW = 1 / 0.03980</b></td><td class="n"><b>25.13</b></td></tr></tbody></table></div>
           <p class="muted small" style="margin:6px 0 0">ASTM G102 Table 1 lists 25.12 for 304. The ion charges are an assumption: if the metal dissolves at a different charge, EW changes, and so does the rate. Choose “Other” above and type your value.</p>
         </div></details></div></details>
-      <details class="box sec" id="gIR"><summary><span class="ico">Ω</span>Solution resistance <span class="sumv" id="sumIR"></span><span class="chip" id="chipIR"></span><span class="chev">›</span></summary><div class="body"><div class="fields f3" id="grpIR"></div></div></details>
-      <details class="box sec" id="gWin"><summary><span class="ico">↗</span>Fit windows <span class="sumv" id="sumWin"></span><span class="chip" id="chipWin"></span><span class="chev">›</span></summary><div class="body">
+      <details class="box sec" id="gIR"><summary><span class="ico">Ω</span><span class="ttl">Solution resistance</span><span class="chip" id="chipIR"></span><span class="edit">Edit</span><dl class="spec" id="sumIR"></dl></summary><div class="body"><div class="fields f3" id="grpIR"></div></div></details>
+      <details class="box sec" id="gWin"><summary><span class="ico">↗</span><span class="ttl">Fit windows</span><span class="chip" id="chipWin"></span><span class="edit">Edit</span><dl class="spec" id="sumWin"></dl></summary><div class="body">
         <div id="tafelCtl">
           <div class="fields f3" id="grpRule"></div>
           <div class="btns" style="margin-top:10px"><button class="btn sm" id="autoBtn" type="button">Auto-fit the windows</button><span class="small muted">picks the straightest stretch on each side that starts beyond the limit and covers ≥ 1 decade</span></div>
@@ -449,26 +506,49 @@
         </div>
         <div id="fullCtl" hidden><div class="fields f2" id="grpBV"></div></div>
       </div></details>
+      </div>
     </section>
   </div>
-
-  <section class="card" id="sWL" hidden>
-    <div class="hd"><span class="num" style="background:var(--g700)">W</span><h2>Independent check: weight-loss coupon</h2><span class="tech">gravimetric method · ASTM G1 · optional</span></div>
-    <div class="wlIntro">
-      <p style="margin:0">A separate technique, not part of the polarization scan. A coupon of the same metal sits in the same solution for days or weeks, is cleaned of corrosion products, and is weighed again. No electrochemistry and no Tafel assumptions, so it is the usual reference to check an electrochemical rate against.</p>
-      <p style="margin:0"><span class="eq">CR (mm/y) = 8.76 × 10⁴ · W / (A · T · ρ)</span><br><span class="muted small">W mass lost (g) · A area (cm²) · T time (h) · ρ density (g/cm³) [3]</span></p>
-    </div>
-    <div class="fields" id="grpWL"></div>
-    <div class="bars" id="bars"></div>
-  </section>
 
   <section class="card" id="sKey" hidden>
     <div class="hd"><span class="num">3</span><h2>What this result tells you</h2><span class="tech">the key points, worked out from your numbers</span></div>
     <div class="verdict" id="verdict"></div>
+    <div class="tiles" id="keyTiles"></div>
     <div class="keys keyGrid" id="keyList"></div>
   </section>
 
   <section class="card" id="emptyState"><div class="empty"><b>No scan loaded yet.</b><br>Load a file above, or try the published example (mild steel in 1 M HCl) to see how it works.</div></section>
+
+  </div>
+
+  <div id="wlWs" role="tabpanel" aria-labelledby="m-wl" hidden>
+  <section class="card" id="sWL">
+    <div class="hd"><span class="num">1</span><h2>Weight-loss coupons</h2><span class="tech">gravimetric method · replicate coupons · ASTM G1 cleaning, G31 immersion</span><button class="btn ghost sm" id="wlSciBtn" type="button" style="margin-left:auto">How it works &amp; its limits ↗</button></div>
+    <p style="margin:0 0 4px">A separate technique from the polarization scan: coupons of the metal are exposed for a set time, cleaned of corrosion products and weighed again. No electrochemistry and no Tafel assumptions, so it is the usual reference for an electrochemical rate.</p>
+    <div class="wlSteps">
+      <div><b>1 · Prepare</b>Weigh each coupon to 0.1 mg and measure all faces [3].</div>
+      <div><b>2 · Expose</b>Replicates side by side, same solution, same time [13].</div>
+      <div><b>3 · Clean</b>Remove products by the G1 method; clean a blank control the same way [3].</div>
+      <div><b>4 · Weigh</b>Mass after cleaning. Each coupon gives its own rate.</div>
+    </div>
+    <div class="fields f3" id="grpWLm" style="margin-top:12px"></div>
+    <h3 style="font-size:16px;margin:16px 0 6px">Coupons <button type="button" class="ibtn tipBtn" data-tip="One row per coupon. Use replicates: a single coupon gives no estimate of scatter. Two is the minimum for a standard deviation; three or more lets an odd coupon stand out." aria-label="About replicates">i</button></h3>
+    <div class="scroll"><table class="wlTbl"><thead><tr><th>Coupon</th><th>Mass before (g)</th><th>Mass after cleaning (g)</th><th>Exposed area (cm²)</th><th>Time (h)</th><th class="n">Mass loss (mg)</th><th class="n">Rate (mm/y)</th><th></th></tr></thead><tbody id="wlBody"></tbody></table></div>
+    <div class="btns" style="margin-top:8px"><button class="btn ghost sm" id="wlAdd" type="button">+ Add coupon</button><button class="btn ghost sm" id="wlExample" type="button">Fill an example</button><span class="small muted" id="wlNote"></span></div>
+    <div class="msg in" id="wlNeed"></div>
+    <div id="wlOut"></div>
+    <div class="plots2" id="wlPlots" hidden>
+      <div class="plotCard"><h4>Rate of each coupon <button type="button" class="ibtn tipBtn" data-tip="Each dot is one coupon. The line is the mean, the shaded band its 95 % interval, the dashed lines ±25 % of the mean. A dot outside the dashes is the one to check." aria-label="About this plot">i</button></h4><canvas id="wlRateCv" data-h="260" role="img" aria-label="Corrosion rate of each coupon with the mean and its 95 percent interval"></canvas><p id="wlRateCap"></p></div>
+      <div class="plotCard"><h4>Mass loss per area against time <button type="button" class="ibtn tipBtn" data-tip="Mass loss per unit area grows with exposure time. The slope of the line through the origin is the average loss rate; dividing by density turns it into thickness per year. Coupons pulled at different times (G31 interval testing) show whether the rate falls as films build up." aria-label="About this plot">i</button></h4><canvas id="wlTimeCv" data-h="260" role="img" aria-label="Mass loss per unit area against exposure time with the line through the origin"></canvas><p id="wlTimeCap"></p></div>
+    </div>
+    <details class="box" id="wlCyc"><summary>Repeated cleaning: find the true mass loss <span class="sumv">ASTM G1 §7.1.2.1 · for coupons where cleaning also attacks the metal</span></summary><div class="body">
+      <p class="small" style="margin:8px 0 6px">Clean one corroded coupon in short repeated cycles and weigh after each. The first cycles strip corrosion products (steep drop); after that each cycle removes only a little base metal at a steady rate. Extending that steady line back to zero cycles gives the mass with products removed and no metal lost to cleaning [3].</p>
+      <div class="fields f3" id="grpCyc"></div>
+      <div class="plotCard" style="margin-top:10px"><canvas id="cycCv" data-h="250" role="img" aria-label="Coupon mass against cleaning cycle with the base-metal line extrapolated to zero cycles"></canvas><p id="cycCap"></p></div>
+      <div class="btns" style="margin-top:8px"><button class="btn sm" id="cycApply" type="button" disabled>Use this mass for the coupon</button><button class="btn ghost sm" id="cycExample" type="button">Fill an example</button></div>
+    </div></details>
+  </section>
+  </div>
 
   <details class="card box" id="sLim" style="padding:0">
     <summary>Limits of the method <span class="sumv">what Tafel extrapolation assumes, how each assumption fails, and what TafelWise checks</span></summary>
@@ -495,14 +575,14 @@
   </details>
 
   <details class="card box" id="refs" style="padding:0">
-    <summary>References <span class="sumv">12 sources, each with what it is used for</span></summary>
+    <summary>References <span class="sumv">13 sources, each with what it is used for</span></summary>
     <div class="body"><ol class="refs" style="margin-top:12px">
       <li>ASTM G102-23, <i>Standard Practice for Calculation of Corrosion Rates and Related Information from Electrochemical Measurements</i>. <a href="https://store.astm.org/g0102-89r15e01.html" target="_blank" rel="noopener">ASTM</a>
         <span class="use">Used for: the corrosion-rate formula (K₁ = 3.27 × 10⁻³) and mass-loss rate; equivalent weights (Table 1) and the alloy EW formula; B = β / 2.303 when one reaction is diffusion controlled (§5.3.2), used in one-line mode.</span></li>
       <li>ASTM G59-23, <i>Standard Test Method for Conducting Potentiodynamic Polarization Resistance Measurements</i>. <a href="https://store.astm.org/g0059-23.html" target="_blank" rel="noopener">ASTM</a>
         <span class="use">Used for: R<sub>p</sub> as the slope at i = 0, i<sub>corr</sub> = B / R<sub>p</sub> and the B formula (Near-E<sub>corr</sub> check); the 0.6 V/h scan rate behind the scan-speed warning.</span></li>
       <li>ASTM G1-03, <i>Standard Practice for Preparing, Cleaning, and Evaluating Corrosion Test Specimens</i>. <a href="https://store.astm.org/g0001-03r17e01.html" target="_blank" rel="noopener">ASTM</a>
-        <span class="use">Used for: the weight-loss formula (8.76 × 10⁴) and coupon cleaning; metal densities.</span></li>
+        <span class="use">Used for: the weight-loss formula (8.76 × 10⁴) and mdd (2.40 × 10⁶); cleaning off corrosion products; correcting each coupon for metal removed by cleaning, using an uncorroded control cleaned the same way (§7.1.2); metal densities.</span></li>
       <li>E. McCafferty, “Validation of corrosion rates measured by the Tafel extrapolation method,” <i>Corrosion Science</i> 47 (2005) 3202–3215. <a href="https://doi.org/10.1016/j.corsci.2005.05.046" target="_blank" rel="noopener">doi:10.1016/j.corsci.2005.05.046</a>
         <span class="use">Used for: the one-decade rule, the slope-range and lines-meet-at-E<sub>corr</sub> checks, and the one-line option.</span></li>
       <li>W. S. Tait, <i>An Introduction to Electrochemical Corrosion Testing for Practicing Engineers and Scientists</i>, PairODocs (1994), as summarised in D. Stephens et al., <i>J. Electrochem. Soc.</i> 164 (2017) E3576. <a href="https://eprints.soton.ac.uk/491774/1/Stephens_2017_J._Electrochem._Soc._164_E3576.pdf" target="_blank" rel="noopener">PDF</a>
@@ -521,16 +601,61 @@
         <span class="use">Used for: reading Gamry files (CURVE TABLE; Vf = potential in V, Im = current in A).</span></li>
       <li>Mild steel in 1 M HCl with and without an organic inhibitor, polarization parameters, Table 3 of <i>RSC Advances</i> article PMC9062505. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9062505/table/tab3" target="_blank" rel="noopener">PMC table</a>
         <span class="use">Used for: the published example. E<sub>corr</sub>, i<sub>corr</sub>, β<sub>a</sub> and β<sub>c</sub> for the blank (−491 mV, 163.1 µA/cm², 83.0, 163.5 mV/dec) and 0.20 mM inhibitor (−515 mV, 5.6 µA/cm², 86.7, 167.6 mV/dec; 96.57 % efficiency). The curves are rebuilt from these numbers, not raw data.</span></li>
+      <li>NACE TM0169 / ASTM G31-21, <i>Standard Guide for Laboratory Immersion Corrosion Testing of Metals</i>. <a href="https://store.astm.org/g0031-21r25.html" target="_blank" rel="noopener">ASTM</a>
+        <span class="use">Used for: running the weight-loss exposure (specimens, solution, duration) and reporting mass-loss results.</span></li>
     </ol>
-    <p class="small muted">Reference electrodes vs SHE at 25 °C: SCE 0.241 V, Ag/AgCl (sat. KCl) 0.197 V, Ag/AgCl (3 M KCl) 0.210 V.</p></div>
+    <p class="small muted">Reference electrodes vs SHE at 25 °C: SCE 0.241 V, Ag/AgCl (sat. KCl) 0.197 V, Ag/AgCl (3 M KCl) 0.210 V, CSE (sat. Cu/CuSO₄) 0.316 V.</p></div>
   </details>
 </main>
+
+<dialog class="sci" id="wlSci" aria-labelledby="wlSciT">
+  <div class="dh"><h2 id="wlSciT">Weight-loss method: how it works and where it stops working</h2><button class="close" type="button" data-close aria-label="Close">×</button></div>
+  <div class="dtabs" role="tablist"><button role="tab" aria-selected="true" data-dt="sci1">The science</button><button role="tab" aria-selected="false" data-dt="sci2">Boundaries</button><button role="tab" aria-selected="false" data-dt="sci3">Good practice</button></div>
+  <div class="db">
+    <div id="sci1">
+      <h3>A mass balance, nothing more</h3>
+      <p>Corrosion turns metal atoms into ions or oxides. After the corrosion products are cleaned off, the coupon weighs less by exactly the metal that reacted. No electrochemistry, no kinetics model: just a balance and a ruler.</p>
+      <h3>From grams to mm per year</h3>
+      <p>Mass lost W (g) over area A (cm²) and density ρ (g/cm³) is a thickness: W / (ρ·A) cm. Divide by the time T (h) and convert units (10 mm per cm × 8760 h per year):</p>
+      <p><span class="eq">CR = 8.76 × 10⁴ · W / (A · T · ρ)  mm/y</span> <span class="muted small">ASTM G1 [3]</span></p>
+      <p>In mass terms, without density: <span class="eq">mdd = 2.40 × 10⁶ · W / (A · T)</span> mg per dm² per day.</p>
+      <h3>Why it is the reference method</h3>
+      <p>It measures the real loss over the whole exposure, so it includes films forming, rates changing and everything a short scan misses. That is why electrochemical rates are usually checked against it.</p>
+      <h3>Why replicates</h3>
+      <p>Coupons differ: surface finish, edges, small inclusions. Two coupons give a mean and a scatter; three or more show whether one is unusual. The 95 % interval uses Student's t, which widens properly when n is small.</p>
+      <h3>The cleaning correction</h3>
+      <p>Chemical cleaning can dissolve some sound metal too. An uncorroded control cleaned the same way measures that loss, which is then subtracted (G1 §7.1.2). Repeated cleaning cycles, extrapolated to zero, do the same job for one coupon (G1 §7.1.2.1) [3].</p>
+    </div>
+    <div id="sci2" hidden>
+      <h3>What the number cannot tell you</h3>
+      <ul>
+        <li><b>Local attack.</b> The rate assumes the loss is spread evenly. A few deep pits barely change the mass but can perforate a wall. Inspect the surface and measure pit depth alongside the mass loss.</li>
+        <li><b>Time-averaged only.</b> It gives the mean over the whole exposure. A fast early rate that slows as a film forms looks like one moderate rate, so short tests can overestimate long-term behaviour.</li>
+        <li><b>Mass gain.</b> On metals with tight, adherent oxides (titanium, zirconium) the products can't be removed and the coupon may gain mass; the method then needs mass gain instead [3].</li>
+        <li><b>Products left behind or metal over-cleaned.</b> Either one biases W directly; that's what the control coupon and the cleaning cycles are for.</li>
+        <li><b>Galvanic contact.</b> A metal holder or touching coupons changes the corrosion. Insulate every coupon.</li>
+      </ul>
+      <h3>Smallest rate this test can see</h3>
+      <p id="wlLimit">Enter the coupons to see the detection limit for your area and time.</p>
+    </div>
+    <div id="sci3" hidden>
+      <ul>
+        <li>Weigh to 0.1 mg; measure every face and edge of the coupon [3].</li>
+        <li>Expose replicates together: same solution, temperature, aeration and time [13].</li>
+        <li>Use enough solution for the coupon area so the solution doesn't change much during the test [13].</li>
+        <li>Clean with the method G1 gives for your metal, and run a control coupon the same way [3].</li>
+        <li>For long tests, pull coupons at intervals to see whether the rate changes with time [13].</li>
+        <li>Report n, mean, scatter, the cleaning method and the exposure conditions, not just one number.</li>
+      </ul>
+    </div>
+  </div>
+</dialog>
 
 <footer class="foot">
   <div class="wrap">
     <span>Crafted by</span>
     <a class="who" href="https://adnan-mahmood-eta.vercel.app/" target="_blank" rel="noopener"><span class="av">AM</span><b>Adnan Mahmood</b></a>
-    <span>TafelWise · MME-429(L) Welding &amp; Corrosion Lab · Group 2</span>
+    <span>TafelWise · MME-429(L) Corrosion &amp; Protection · Group 2 · Metallurgy &amp; Materials Engineering</span>
     <a href="#refs" style="color:#fff">References</a>
     <a class="more" href="https://adnan-mahmood-eta.vercel.app/" target="_blank" rel="noopener">See more of my work →</a>
   </div>
